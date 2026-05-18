@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Loader2, Trash2, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
@@ -107,13 +108,20 @@ export function EditStudentForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>{student.full_name}</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>{student.full_name}</CardTitle>
+            {student.status === "pending" && (
+              <Badge variant="outline">Awaiting first login</Badge>
+            )}
+          </div>
           <CardDescription>
             {student.tenant_name
               ? `Enrolled at ${student.tenant_name}`
               : "No school assigned"}
             {" · "}
-            Joined {new Date(student.created_at).toLocaleDateString()}
+            {student.status === "pending"
+              ? "Auth account is created when they sign in for the first time"
+              : `Joined ${new Date(student.created_at).toLocaleDateString()}`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -166,14 +174,22 @@ export function EditStudentForm({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-password">New password (optional)</Label>
+              <Label htmlFor="edit-password">
+                {student.status === "pending"
+                  ? "Sign-in password"
+                  : "New password (optional)"}
+              </Label>
               <Input
                 id="edit-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 minLength={6}
-                placeholder="Leave blank to keep current"
+                placeholder={
+                  student.status === "pending"
+                    ? "Password for first login"
+                    : "Leave blank to keep current"
+                }
               />
             </div>
 

@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Search, ArrowUpDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -147,7 +148,14 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
                       {student.full_name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{student.full_name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium">{student.full_name}</p>
+                        {student.status === "pending" && (
+                          <Badge variant="outline" className="shrink-0 text-[10px]">
+                            Awaiting first login
+                          </Badge>
+                        )}
+                      </div>
                       <p className="truncate text-sm text-muted-foreground">
                         {student.email ?? "No email"}
                       </p>

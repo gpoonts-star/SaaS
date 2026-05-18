@@ -17,6 +17,7 @@ import {
   ClipboardList,
   UserCog,
   Globe,
+  UserCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -43,34 +44,41 @@ export type NavItem = {
 
 export const ROLE_NAV: Record<UserRole, NavItem[]> = {
   super_admin: [
-    { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { title: "Students", href: "/dashboard/students", icon: GraduationCap },
+    { title: "Platform Overview", href: "/dashboard", icon: LayoutDashboard },
+    { title: "All Students", href: "/dashboard/students", icon: GraduationCap },
+    { title: "All Teachers", href: "/dashboard/teachers", icon: UserCog },
+    { title: "All Classes", href: "/dashboard/classes", icon: BookOpen },
     { title: "Partner Schools", href: "/dashboard/schools", icon: Building2 },
-    { title: "Platform Analytics", href: "/dashboard/analytics", icon: BarChart3 },
-    { title: "Global Users", href: "/dashboard/users", icon: Users },
-    { title: "Settings", href: "/dashboard/settings", icon: Settings },
+    { title: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    { title: "All Users", href: "/dashboard/users", icon: Users },
+    { title: "My Profile", href: "/dashboard/profile", icon: UserCircle },
   ],
   tenant_admin: [
     { title: "School Overview", href: "/dashboard", icon: School },
+    { title: "My School", href: "/dashboard/school", icon: Building2 },
+    { title: "Classes", href: "/dashboard/classes", icon: BookOpen },
     { title: "Teachers", href: "/dashboard/teachers", icon: UserCog },
     { title: "Students", href: "/dashboard/students", icon: GraduationCap },
     { title: "Reports", href: "/dashboard/reports", icon: BarChart3 },
-    { title: "Settings", href: "/dashboard/settings", icon: Settings },
+    { title: "Game Analytics", href: "/dashboard/game-analytics", icon: Gamepad2 },
+    { title: "My Profile", href: "/dashboard/profile", icon: UserCircle },
   ],
   teacher: [
-    { title: "Control Panel", href: "/dashboard", icon: LayoutDashboard },
-    { title: "Students", href: "/dashboard/students", icon: GraduationCap },
+    { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { title: "My Students", href: "/dashboard/students", icon: GraduationCap },
     { title: "Classrooms", href: "/dashboard/classrooms", icon: BookOpen },
-    { title: "Student Lists", href: "/dashboard/roster", icon: ClipboardList },
-    { title: "Live Quiz", href: "/dashboard/live-quiz", icon: Radio, badge: "Live" },
-    { title: "Settings", href: "/dashboard/settings", icon: Settings },
+    { title: "Game Analytics", href: "/dashboard/game-analytics", icon: BarChart3 },
+    { title: "Live Quiz Room", href: "/dashboard/live-quiz", icon: Radio, badge: "Live" },
+    { title: "Roster", href: "/dashboard/roster", icon: ClipboardList },
+    { title: "My Profile", href: "/dashboard/profile", icon: UserCircle },
   ],
   student: [
     { title: "My Hub", href: "/dashboard", icon: Zap },
-    { title: "Language Games", href: "/dashboard/games", icon: Gamepad2 },
+    { title: "My Classes", href: "/dashboard/classrooms", icon: BookOpen },
+    { title: "Mind Games", href: "/dashboard/games", icon: Gamepad2 },
     { title: "Robotics Lab", href: "/dashboard/robotics", icon: Bot },
     { title: "Achievements", href: "/dashboard/achievements", icon: Trophy },
-    { title: "Profile", href: "/dashboard/profile", icon: GraduationCap },
+    { title: "My Profile", href: "/dashboard/profile", icon: UserCircle },
   ],
 };
 

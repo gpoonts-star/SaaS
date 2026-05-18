@@ -12,14 +12,19 @@ import {
 } from "@/lib/permissions";
 import type { Profile } from "@/lib/types";
 import { canManageStudent } from "@/lib/student-access";
-
-export type StudentListItem = Pick<
-  Profile,
-  "id" | "full_name" | "email" | "created_at" | "tenant_id"
->;
+import { hashPassword, normalizeEmail } from "@/lib/password";
+export type StudentListItem = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  created_at: string;
+  tenant_id: string | null;
+  status: "active" | "pending";
+};
 
 export type StudentDetail = Profile & {
   tenant_name: string | null;
+  status: "active" | "pending";
 };
 
 export type UpdateStudentInput = {
@@ -93,67 +98,54 @@ export async function createManagedAccount(
     return { success: false, error: "Full name is required." };
   }
 
-  try {
-    assertServiceRoleKey();
-  } catch (e) {
+  const normalizedEmail = normalizeEmail(input.email);
+  const passwordHash = await hashPassword(input.password);
+
+  const { data: existingProfile } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("email", normalizedEmail)
+    .maybeSingle();
+
+  if (existingProfile) {
     return {
       success: false,
-      error: e instanceof Error ? e.message : "Server misconfiguration.",
+      error: "This email already has an active account. They can sign in directly.",
     };
   }
 
-  try {
-    const admin = createAdminClient();
-    const { data: created, error } = await admin.auth.admin.createUser({
-      email: input.email.trim(),
-      password: input.password,
-      email_confirm: true,
-      user_metadata: {
-        full_name: input.full_name.trim(),
-        role: input.role,
-        tenant_id: tenantId,
-        created_by_admin: true,
-      },
-    });
-
-    if (error || !created.user) {
-      const msg = error?.message ?? "Failed to create user.";
-      if (msg.toLowerCase().includes("not allowed")) {
-        return {
-          success: false,
-          error:
-            "Supabase rejected user creation (User not allowed). Your SUPABASE_SERVICE_ROLE_KEY must be the service_role secret from Project Settings → API — not the anon key. Update .env.local and restart npm run dev.",
-        };
-      }
-      return { success: false, error: msg };
-    }
-
-    const { error: profileError } = await admin.from("profiles").upsert(
+  const { data: pendingRow, error: pendingError } = await supabase
+    .from("pending_users")
+    .upsert(
       {
-        id: created.user.id,
-        email: input.email.trim(),
+        email: normalizedEmail,
         full_name: input.full_name.trim(),
         role: input.role,
         tenant_id: tenantId,
+        password_hash: passwordHash,
+        created_by: actor.id,
       },
-      { onConflict: "id" }
-    );
+      { onConflict: "email" }
+    )
+    .select("id")
+    .single();
 
-    if (profileError) {
-      return {
-        success: false,
-        error: `Auth user created but profile failed: ${profileError.message}. Run supabase/migrations/004_rls_reset.sql`,
-      };
-    }
-
-    revalidatePath("/dashboard/students");
-    revalidatePath("/dashboard");
-
-    return { success: true, data: { userId: created.user.id } };
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Failed to create account.";
-    return { success: false, error: message };
+  if (pendingError || !pendingRow) {
+    return {
+      success: false,
+      error:
+        pendingError?.message ??
+        "Failed to save pending account. Run supabase/migrations/005_pending_users.sql",
+    };
   }
+
+  revalidatePath("/dashboard/students");
+  revalidatePath("/dashboard");
+
+  return {
+    success: true,
+    data: { userId: pendingRow.id as string },
+  };
 }
 
 export async function listTenantStudents(): Promise<
@@ -173,26 +165,57 @@ export async function listTenantStudents(): Promise<
     return { success: false, error: "Access denied." };
   }
 
-  let query = supabase
+  let profileQuery = supabase
     .from("profiles")
     .select("id, full_name, email, created_at, tenant_id")
-    .eq("role", "student")
-    .order("created_at", { ascending: false });
+    .eq("role", "student");
+
+  let pendingQuery = supabase
+    .from("pending_users")
+    .select("id, full_name, email, created_at, tenant_id")
+    .eq("role", "student");
 
   if (actor.role !== "super_admin") {
     if (!actor.tenant_id) {
       return { success: false, error: "No school assigned to your account." };
     }
-    query = query.eq("tenant_id", actor.tenant_id);
+    profileQuery = profileQuery.eq("tenant_id", actor.tenant_id);
+    pendingQuery = pendingQuery.eq("tenant_id", actor.tenant_id);
   }
 
-  const { data, error } = await query;
+  const [{ data: profiles, error: profileError }, { data: pending, error: pendingError }] =
+    await Promise.all([profileQuery, pendingQuery]);
 
-  if (error) {
-    return { success: false, error: error.message };
+  if (profileError) {
+    return { success: false, error: profileError.message };
+  }
+  if (pendingError) {
+    return { success: false, error: pendingError.message };
   }
 
-  return { success: true, data: (data ?? []) as StudentListItem[] };
+  const active: StudentListItem[] = (profiles ?? []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    email: p.email,
+    created_at: p.created_at,
+    tenant_id: p.tenant_id,
+    status: "active" as const,
+  }));
+
+  const waiting: StudentListItem[] = (pending ?? []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    email: p.email,
+    created_at: p.created_at,
+    tenant_id: p.tenant_id,
+    status: "pending" as const,
+  }));
+
+  const merged = [...active, ...waiting].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  return { success: true, data: merged };
 }
 
 async function getActorProfile(): Promise<
@@ -229,6 +252,7 @@ export async function getStudentById(
   }
 
   const supabase = await createClient();
+
   const { data: student, error } = await supabase
     .from("profiles")
     .select("*")
@@ -236,28 +260,67 @@ export async function getStudentById(
     .eq("role", "student")
     .maybeSingle();
 
-  if (error || !student) {
-    return { success: false, error: error?.message ?? "Student not found." };
+  if (student) {
+    const studentProfile = student as Profile;
+    if (!canManageStudent(actor, studentProfile)) {
+      return { success: false, error: "Access denied." };
+    }
+
+    let tenantName: string | null = null;
+    if (studentProfile.tenant_id) {
+      const { data: tenant } = await supabase
+        .from("tenants")
+        .select("name")
+        .eq("id", studentProfile.tenant_id)
+        .maybeSingle();
+      tenantName = tenant?.name ?? null;
+    }
+
+    return {
+      success: true,
+      data: { ...studentProfile, tenant_name: tenantName, status: "active" },
+    };
   }
 
-  const studentProfile = student as Profile;
-  if (!canManageStudent(actor, studentProfile)) {
+  const { data: pending, error: pendingError } = await supabase
+    .from("pending_users")
+    .select("*")
+    .eq("id", studentId)
+    .eq("role", "student")
+    .maybeSingle();
+
+  if (pendingError || !pending) {
+    return { success: false, error: "Student not found." };
+  }
+
+  const pseudoProfile: Profile = {
+    id: pending.id,
+    email: pending.email,
+    full_name: pending.full_name,
+    role: "student",
+    tenant_id: pending.tenant_id,
+    avatar_url: null,
+    created_at: pending.created_at,
+    updated_at: pending.created_at,
+  };
+
+  if (!canManageStudent(actor, pseudoProfile)) {
     return { success: false, error: "Access denied." };
   }
 
   let tenantName: string | null = null;
-  if (studentProfile.tenant_id) {
+  if (pending.tenant_id) {
     const { data: tenant } = await supabase
       .from("tenants")
       .select("name")
-      .eq("id", studentProfile.tenant_id)
+      .eq("id", pending.tenant_id)
       .maybeSingle();
     tenantName = tenant?.name ?? null;
   }
 
   return {
     success: true,
-    data: { ...studentProfile, tenant_name: tenantName },
+    data: { ...pseudoProfile, tenant_name: tenantName, status: "pending" },
   };
 }
 
@@ -287,6 +350,38 @@ export async function updateStudent(
     if (!tenantId) {
       return { success: false, error: "Select a school for this student." };
     }
+  }
+
+  const supabase = await createClient();
+
+  if (existing.status === "pending") {
+    const updatePayload: {
+      full_name: string;
+      email: string;
+      tenant_id: string | null;
+      password_hash?: string;
+    } = {
+      full_name: input.full_name.trim(),
+      email: normalizeEmail(input.email),
+      tenant_id: tenantId,
+    };
+
+    if (input.password && input.password.length >= 6) {
+      updatePayload.password_hash = await hashPassword(input.password);
+    }
+
+    const { error } = await supabase
+      .from("pending_users")
+      .update(updatePayload)
+      .eq("id", studentId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath("/dashboard/students");
+    revalidatePath(`/dashboard/students/${studentId}`);
+    return { success: true, data: undefined };
   }
 
   try {
@@ -356,6 +451,21 @@ export async function deleteStudent(studentId: string): Promise<UserActionResult
     return { success: false, error: studentResult.error };
   }
 
+  if (studentResult.data.status === "pending") {
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("pending_users")
+      .delete()
+      .eq("id", studentId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath("/dashboard/students");
+    return { success: true, data: undefined };
+  }
+
   try {
     assertServiceRoleKey();
   } catch (e) {
@@ -382,6 +492,79 @@ export async function deleteStudent(studentId: string): Promise<UserActionResult
       error: e instanceof Error ? e.message : "Failed to delete student.",
     };
   }
+}
+
+
+export type StaffListItem = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  created_at: string;
+  status: "active" | "pending";
+};
+
+export async function listTenantTeachers(): Promise<
+  UserActionResult<StaffListItem[]>
+> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: "Not authenticated." };
+  }
+
+  const actor = await getProfile(user).catch(() => null);
+  if (!actor || actor.role === "student" || actor.role === "teacher") {
+    return { success: false, error: "Access denied." };
+  }
+
+  let profileQuery = supabase
+    .from("profiles")
+    .select("id, full_name, email, created_at")
+    .eq("role", "teacher");
+
+  let pendingQuery = supabase
+    .from("pending_users")
+    .select("id, full_name, email, created_at")
+    .eq("role", "teacher");
+
+  if (actor.role !== "super_admin") {
+    if (!actor.tenant_id) {
+      return { success: false, error: "No school assigned to your account." };
+    }
+    profileQuery = profileQuery.eq("tenant_id", actor.tenant_id);
+    pendingQuery = pendingQuery.eq("tenant_id", actor.tenant_id);
+  }
+
+  const [{ data: profiles, error: pErr }, { data: pending, error: pendErr }] =
+    await Promise.all([profileQuery, pendingQuery]);
+
+  if (pErr) return { success: false, error: pErr.message };
+  if (pendErr) return { success: false, error: pendErr.message };
+
+  const active: StaffListItem[] = (profiles ?? []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    email: p.email,
+    created_at: p.created_at,
+    status: "active" as const,
+  }));
+
+  const waiting: StaffListItem[] = (pending ?? []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    email: p.email,
+    created_at: p.created_at,
+    status: "pending" as const,
+  }));
+
+  const merged = [...active, ...waiting].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  return { success: true, data: merged };
 }
 
 export async function listTenants(): Promise<

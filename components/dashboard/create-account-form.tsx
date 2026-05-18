@@ -21,16 +21,28 @@ import { Loader2, UserPlus } from "lucide-react";
 
 type CreateAccountFormProps = {
   actor: Profile;
+  defaultRole?: CreateUserRole;
+  lockRole?: boolean;
+  title?: string;
+  description?: string;
 };
 
-export function CreateAccountForm({ actor }: CreateAccountFormProps) {
+export function CreateAccountForm({
+  actor,
+  defaultRole,
+  lockRole = false,
+  title = "Create account",
+  description = "Provision login credentials and assign a school (tenant). Students cannot self-register.",
+}: CreateAccountFormProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
 
   const roles = allowedCreateRoles(actor);
-  const [role, setRole] = useState<CreateUserRole>(roles[0] ?? "student");
+  const initialRole =
+    defaultRole && roles.includes(defaultRole) ? defaultRole : (roles[0] ?? "student");
+  const [role, setRole] = useState<CreateUserRole>(initialRole);
   const [tenantId, setTenantId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,7 +79,9 @@ export function CreateAccountForm({ actor }: CreateAccountFormProps) {
         return;
       }
 
-      setSuccess(`Account created for ${fullName}. They can sign in with the email and password you set.`);
+      setSuccess(
+        `Enrollment saved for ${fullName}. They will get a Supabase login on first sign-in with the email and password you set.`
+      );
       setEmail("");
       setPassword("");
       setFullName("");
@@ -81,12 +95,9 @@ export function CreateAccountForm({ actor }: CreateAccountFormProps) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <UserPlus className="h-5 w-5 text-primary" />
-          Create account
+          {title}
         </CardTitle>
-        <CardDescription>
-          Provision login credentials and assign a school (tenant). Students cannot
-          self-register.
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -121,21 +132,23 @@ export function CreateAccountForm({ actor }: CreateAccountFormProps) {
                 required
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="create-role">Role</Label>
-              <select
-                id="create-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value as CreateUserRole)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {roles.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!lockRole && (
+              <div className="space-y-2">
+                <Label htmlFor="create-role">Role</Label>
+                <select
+                  id="create-role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as CreateUserRole)}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {roles.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {showTenantPicker && (
               <div className="space-y-2">
                 <Label htmlFor="create-tenant">School (tenant)</Label>

@@ -41,8 +41,9 @@ export default async function StudentsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Students</h1>
           <p className="text-muted-foreground">
-            Create student accounts, then search to view or edit any enrolled
-            learner.
+            {actor.role === "super_admin"
+              ? "All students across partner schools. Create accounts, then search to view or edit."
+              : "Students at your school only. Create accounts, then search to view or edit."}
           </p>
         </div>
         <StudentsSearchDialog students={students} />

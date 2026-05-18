@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { loadCurrentProfile } from "@/app/actions/profile";
+import { activatePendingOnFirstLogin } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +17,6 @@ import {
 import { Sparkles, Loader2 } from "lucide-react";
 
 export function AuthForm() {
-  const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,28 +29,56 @@ export function AuthForm() {
     setLoading(true);
     setError(null);
 
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: loginEmail,
-      password: loginPassword,
-    });
+    try {
+      let { error: authError } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword,
+      });
 
-    if (authError) {
+      if (authError) {
+        const activation = await activatePendingOnFirstLogin(
+          loginEmail,
+          loginPassword
+        );
+
+        if (!activation.success) {
+          setError(activation.error);
+          return;
+        }
+
+        if (activation.activated) {
+          const retry = await supabase.auth.signInWithPassword({
+            email: loginEmail.trim(),
+            password: loginPassword,
+          });
+          authError = retry.error;
+        } else if (!activation.activated) {
+          setError(authError.message);
+          return;
+        }
+      }
+
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) {
+        setError("Sign-in succeeded but session was not established. Please try again.");
+        return;
+      }
+
+      // Full navigation so middleware + server components receive auth cookies
+      window.location.assign("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign in failed.");
+    } finally {
       setLoading(false);
-      setError(authError.message);
-      return;
     }
-
-    const profileResult = await loadCurrentProfile();
-    setLoading(false);
-
-    if (!profileResult.success) {
-      await supabase.auth.signOut();
-      setError(profileResult.error);
-      return;
-    }
-
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
@@ -81,6 +107,7 @@ export function AuthForm() {
               onChange={(e) => setLoginEmail(e.target.value)}
               required
               autoComplete="email"
+              disabled={loading}
             />
           </div>
           <div className="space-y-2">
@@ -92,6 +119,7 @@ export function AuthForm() {
               onChange={(e) => setLoginPassword(e.target.value)}
               required
               autoComplete="current-password"
+              disabled={loading}
             />
           </div>
           <Button type="submit" className="w-full" disabled={loading}>

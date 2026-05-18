@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
-import { StudentProfileForm } from "@/components/dashboard/student-profile-form";
+import { ProfileSettingsForm } from "@/components/dashboard/profile-settings-form";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
@@ -18,10 +18,6 @@ export default async function ProfilePage() {
     redirect("/auth");
   }
 
-  if (profile.role !== "student") {
-    redirect("/dashboard");
-  }
-
   let tenantName: string | null = null;
   if (profile.tenant_id) {
     const { data: tenant } = await supabase
@@ -32,5 +28,5 @@ export default async function ProfilePage() {
     tenantName = tenant?.name ?? null;
   }
 
-  return <StudentProfileForm profile={profile} tenantName={tenantName} />;
+  return <ProfileSettingsForm profile={profile} tenantName={tenantName} />;
 }

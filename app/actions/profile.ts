@@ -9,16 +9,14 @@ export type ProfileActionResult =
   | { success: true; profile: Profile }
   | { success: false; error: string };
 
-export type StudentProfileUpdate = {
+export type MyProfileUpdate = {
   full_name: string;
   avatar_url?: string | null;
 };
 
-/**
- * Students update their own display name / avatar only (RLS + DB trigger enforce this).
- */
+/** Any role: update own display name and avatar (RLS + DB trigger lock role/tenant/email). */
 export async function updateMyProfile(
-  input: StudentProfileUpdate
+  input: MyProfileUpdate
 ): Promise<ProfileActionResult> {
   if (!input.full_name?.trim()) {
     return { success: false, error: "Full name is required." };

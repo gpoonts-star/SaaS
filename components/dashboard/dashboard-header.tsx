@@ -1,9 +1,8 @@
-import { signOut } from "@/app/actions/auth";
+import Link from "next/link";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import type { UserRole } from "@/lib/types";
 import { RoleSwitcher } from "@/components/dashboard/role-switcher";
-import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut } from "lucide-react";
 
 type DashboardHeaderProps = {
   userName: string;
@@ -30,7 +29,10 @@ export function DashboardHeader({
       <div />
       <div className="flex items-center gap-3">
         <RoleSwitcher currentRole={effectiveRole} isMockActive={isMockActive} />
-        <div className="hidden items-center gap-2 sm:flex">
+        <Link
+          href="/dashboard/profile"
+          className="hidden items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent sm:flex"
+        >
           <Avatar className="h-8 w-8">
             <AvatarFallback className="bg-primary/20 text-xs text-primary">
               {initials}
@@ -40,12 +42,8 @@ export function DashboardHeader({
             <p className="text-sm font-medium leading-none">{userName}</p>
             <p className="text-xs text-muted-foreground">{email}</p>
           </div>
-        </div>
-        <form action={signOut}>
-          <Button variant="ghost" size="icon" type="submit" title="Sign out">
-            <LogOut className="h-4 w-4" />
-          </Button>
-        </form>
+        </Link>
+        <SignOutButton />
       </div>
     </header>
   );

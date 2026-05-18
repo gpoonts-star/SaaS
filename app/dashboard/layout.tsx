@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getEffectiveRole } from "@/lib/get-effective-role";
 import { getProfile } from "@/lib/get-profile";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { getMyTenant } from "@/app/actions/tenants";
 
 export default async function DashboardLayout({
   children,
@@ -15,13 +17,15 @@ export default async function DashboardLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return null;
+  if (!user) {
+    redirect("/auth");
+  }
 
   let typedProfile;
   try {
     typedProfile = await getProfile(user);
   } catch {
-    return null;
+    redirect("/auth?error=profile");
   }
   const effectiveRole = await getEffectiveRole(typedProfile);
   const cookieStore = await cookies();
@@ -29,9 +33,21 @@ export default async function DashboardLayout({
 
   const userName = typedProfile.full_name;
 
+  let schoolName: string | null = null;
+  if (typedProfile.role === "tenant_admin") {
+    const tenantResult = await getMyTenant();
+    if (tenantResult.success) {
+      schoolName = tenantResult.data.name;
+    }
+  }
+
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <DashboardSidebar role={effectiveRole} userName={userName} />
+      <DashboardSidebar
+        role={effectiveRole}
+        userName={userName}
+        schoolName={schoolName}
+      />
       <div className="flex flex-1 flex-col overflow-hidden">
         <DashboardHeader
           userName={userName}
