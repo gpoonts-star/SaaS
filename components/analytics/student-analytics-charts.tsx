@@ -17,6 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import type { GameAnalyticsPayload, StudentAnalyticsBundle } from "@/app/actions/game-analytics";
+import type { StroopMessages } from "@/lib/i18n/stroop-messages";
 import {
   Card,
   CardContent,
@@ -37,6 +38,7 @@ type StudentAnalyticsChartsProps = {
   bundle: StudentAnalyticsBundle;
   levelTitles: GameAnalyticsPayload["levelTitles"];
   gameSlug: string;
+  stroopMessages?: StroopMessages | null;
 };
 
 function TrendBadge({ value }: { value: number | null }) {
@@ -68,8 +70,10 @@ export function StudentAnalyticsCharts({
   bundle,
   levelTitles,
   gameSlug,
+  stroopMessages,
 }: StudentAnalyticsChartsProps) {
   const { analytics: a } = bundle;
+  const stroop = stroopMessages;
 
   const levelChartData = a.levelBreakdown.map((row) => ({
     name: levelTitles[row.level] ?? `Lv ${row.level}`,
@@ -100,11 +104,22 @@ export function StudentAnalyticsCharts({
     accuracyDelta: p.accuracyDelta,
   }));
 
+  const localeChartData =
+    gameSlug === "stroop-flex"
+      ? a.localeBreakdown.map((row) => ({
+          name: row.label,
+          avgAccuracy: row.avgAccuracy,
+          passRate: row.passRate,
+          attempts: row.attempts,
+          vsBest: row.vsBestAccuracy,
+        }))
+      : [];
+
   const skillData =
-    gameSlug === "stroop-flex" && a.stroopRates
+    gameSlug === "stroop-flex" && a.stroopRates && stroop
       ? [
-          { name: "Congruent", value: a.stroopRates.congruentPct },
-          { name: "Incongruent", value: a.stroopRates.incongruentPct },
+          { name: stroop.congruent, value: a.stroopRates.congruentPct },
+          { name: stroop.incongruent, value: a.stroopRates.incongruentPct },
         ]
       : gameSlug === "spatial-rotation" && a.spatialRates
         ? [
@@ -113,6 +128,68 @@ export function StudentAnalyticsCharts({
             { name: "270°", value: a.spatialRates.rot270 },
           ]
         : [];
+
+  const algoEfficiencyData =
+    gameSlug === "algo-bot"
+      ? a.algoAttemptTrend.map((p) => ({
+          name: p.label,
+          efficiency: p.efficiencyPct,
+          blocks: p.blocksUsed,
+          optimal: p.optimalBlocks,
+          runs: p.runAttempts,
+        }))
+      : [];
+
+  const algoDebugByDay =
+    gameSlug === "algo-bot"
+      ? a.practiceDayTrend.map((day) => ({
+          name: day.label,
+          avgRuns: day.avgRunAttempts ?? 0,
+          efficiency: day.avgEfficiencyPct ?? 0,
+          tries: day.attemptCount,
+        }))
+      : [];
+
+  const sensorTrendData =
+    gameSlug === "sensor-sync"
+      ? a.sensorAttemptTrend.map((p) => ({
+          name: p.label,
+          misconfig: p.misconfigPct,
+          routing: p.routingEfficiencyPct,
+          sensors: p.sensorsPlaced,
+          simRuns: p.simRunAttempts,
+        }))
+      : [];
+
+  const sensorByDay =
+    gameSlug === "sensor-sync"
+      ? a.practiceDayTrend.map((day) => ({
+          name: day.label,
+          misconfig: day.avgMisconfigPct ?? 0,
+          routing: day.avgRoutingEfficiencyPct ?? 0,
+          tries: day.attemptCount,
+        }))
+      : [];
+
+  const codeStackTrendData =
+    gameSlug === "code-stack"
+      ? a.codeStackAttemptTrend.map((p) => ({
+          name: p.label,
+          memory: p.memoryEfficiencyPct,
+          syntax: p.syntaxExceptionPct,
+          ops: p.opsUsed,
+        }))
+      : [];
+
+  const codeStackByDay =
+    gameSlug === "code-stack"
+      ? a.practiceDayTrend.map((day) => ({
+          name: day.label,
+          memory: day.avgMemoryEfficiencyPct ?? 0,
+          syntax: day.avgSyntaxExceptionPct ?? 0,
+          tries: day.attemptCount,
+        }))
+      : [];
 
   if (a.totalAttempts === 0) {
     return (
@@ -135,15 +212,56 @@ export function StudentAnalyticsCharts({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Level tries", value: String(a.totalAttempts) },
-          { label: "Practice days", value: String(a.practiceDays) },
-          { label: "Levels passed", value: `${a.levelsPassed}/${a.levelsAttempted}` },
-          {
-            label: "Avg tries to pass",
-            value: a.avgAttemptsToPass != null ? String(a.avgAttemptsToPass) : "—",
-          },
-        ].map((stat) => (
+        {(
+          gameSlug === "algo-bot" && a.algoRates
+            ? [
+                { label: "Level tries", value: String(a.totalAttempts) },
+                { label: "Practice days", value: String(a.practiceDays) },
+                {
+                  label: "Avg code efficiency",
+                  value: `${a.algoRates.avgEfficiencyPct}%`,
+                },
+                {
+                  label: "Avg runs before pass",
+                  value: String(a.algoRates.avgRunAttempts),
+                },
+              ]
+            : gameSlug === "sensor-sync" && a.sensorSyncRates
+              ? [
+                  { label: "Level tries", value: String(a.totalAttempts) },
+                  { label: "Practice days", value: String(a.practiceDays) },
+                  {
+                    label: "Avg misconfiguration",
+                    value: `${a.sensorSyncRates.avgMisconfigPct}%`,
+                  },
+                  {
+                    label: "Avg routing efficiency",
+                    value: `${a.sensorSyncRates.avgRoutingEfficiencyPct}%`,
+                  },
+                ]
+              : gameSlug === "code-stack" && a.codeStackRates
+                ? [
+                    { label: "Level tries", value: String(a.totalAttempts) },
+                    { label: "Practice days", value: String(a.practiceDays) },
+                    {
+                      label: "Memory efficiency",
+                      value: `${a.codeStackRates.avgMemoryEfficiencyPct}%`,
+                    },
+                    {
+                      label: "Syntax exception rate",
+                      value: `${a.codeStackRates.avgSyntaxExceptionPct}%`,
+                    },
+                  ]
+                : [
+                { label: "Level tries", value: String(a.totalAttempts) },
+                { label: "Practice days", value: String(a.practiceDays) },
+                { label: "Levels passed", value: `${a.levelsPassed}/${a.levelsAttempted}` },
+                {
+                  label: "Avg tries to pass",
+                  value: a.avgAttemptsToPass != null ? String(a.avgAttemptsToPass) : "—",
+                },
+              ]
+        ).map((stat) => (
           <Card key={stat.label}>
             <CardHeader className="pb-2">
               <CardDescription>{stat.label}</CardDescription>
@@ -297,6 +415,85 @@ export function StudentAnalyticsCharts({
         </Card>
       </div>
 
+      {gameSlug === "stroop-flex" && localeChartData.length > 0 && stroop && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{stroop.performanceByLanguage}</CardTitle>
+            <CardDescription>{stroop.languageComparisonDesc}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={localeChartData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 8 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip />
+                  <Legend />
+                  <ReferenceLine y={60} stroke={CHART_PASS} strokeDasharray="4 4" />
+                  <Bar
+                    dataKey="avgAccuracy"
+                    name={stroop.avgAccuracy}
+                    fill={CHART_PRIMARY}
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="passRate"
+                    name={stroop.passRate}
+                    fill={CHART_SECONDARY}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {a.localeBreakdown.length > 1 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="pb-2 pr-4 font-medium">{stroop.language}</th>
+                      <th className="pb-2 pr-4 font-medium">{stroop.tries}</th>
+                      <th className="pb-2 pr-4 font-medium">{stroop.avgAccuracy}</th>
+                      <th className="pb-2 pr-4 font-medium">{stroop.passRate}</th>
+                      <th className="pb-2 font-medium">{stroop.vsBestLanguage}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {a.localeBreakdown.map((row) => (
+                      <tr key={row.locale} className="border-b border-border/50">
+                        <td className="py-2.5 pr-4 font-medium">{row.label}</td>
+                        <td className="py-2.5 pr-4">{row.attempts}</td>
+                        <td className="py-2.5 pr-4">{row.avgAccuracy}%</td>
+                        <td className="py-2.5 pr-4">{row.passRate}%</td>
+                        <td
+                          className={cn(
+                            "py-2.5 font-medium",
+                            row.vsBestAccuracy != null &&
+                              row.vsBestAccuracy > 0 &&
+                              "text-emerald-600",
+                            row.vsBestAccuracy != null &&
+                              row.vsBestAccuracy < 0 &&
+                              "text-destructive"
+                          )}
+                        >
+                          {row.vsBestAccuracy == null
+                            ? "—"
+                            : `${row.vsBestAccuracy > 0 ? "+" : ""}${row.vsBestAccuracy}%`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Per-level improvement</CardTitle>
@@ -355,11 +552,342 @@ export function StudentAnalyticsCharts({
         </Card>
       )}
 
+      {gameSlug === "algo-bot" && algoEfficiencyData.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Code efficiency per try</CardTitle>
+              <CardDescription>
+                How close block usage is to the optimal program length (higher is better)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={algoEfficiencyData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip
+                    formatter={(value, name) => {
+                      if (name === "efficiency") return [`${value ?? 0}%`, "Efficiency"];
+                      if (name === "blocks") return [value, "Blocks used"];
+                      if (name === "optimal") return [value, "Optimal blocks"];
+                      return [value, String(name)];
+                    }}
+                  />
+                  <ReferenceLine y={60} stroke={CHART_PASS} strokeDasharray="4 4" />
+                  <Line
+                    type="monotone"
+                    dataKey="efficiency"
+                    stroke={CHART_PRIMARY}
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Runs per level try</CardTitle>
+              <CardDescription>
+                Compile/run attempts before submitting — lower usually means faster debugging
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={algoEfficiencyData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(value) => [value, "Runs"]} />
+                  <Bar dataKey="runs" name="Runs" fill={CHART_SECONDARY} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {gameSlug === "sensor-sync" && sensorTrendData.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Routing efficiency per try</CardTitle>
+              <CardDescription>
+                How closely the robot path matches the optimal route (higher is better)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sensorTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip formatter={(value) => [`${value ?? 0}%`, "Routing efficiency"]} />
+                  <Line
+                    type="monotone"
+                    dataKey="routing"
+                    stroke={CHART_PASS}
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Sensor misconfiguration per try</CardTitle>
+              <CardDescription>
+                Incorrect or misfiring sensor logic (lower is better over time)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={sensorTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip formatter={(value) => [`${value ?? 0}%`, "Misconfiguration"]} />
+                  <Bar dataKey="misconfig" name="Misconfig %" fill={CHART_PRIMARY} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {gameSlug === "code-stack" && codeStackTrendData.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Memory management per try</CardTitle>
+              <CardDescription>
+                How efficiently operations use memory (optimal vs used steps)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={codeStackTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip formatter={(value) => [`${value ?? 0}%`, "Memory efficiency"]} />
+                  <Line
+                    type="monotone"
+                    dataKey="memory"
+                    stroke={CHART_PASS}
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Syntax exceptions per try</CardTitle>
+              <CardDescription>
+                pop/dequeue on empty or push/enqueue on empty stream (lower is better)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={codeStackTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip formatter={(value) => [`${value ?? 0}%`, "Exception rate"]} />
+                  <Bar dataKey="syntax" name="Exceptions" fill={CHART_PRIMARY} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {gameSlug === "code-stack" && codeStackByDay.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Practice day — memory & syntax</CardTitle>
+            <CardDescription>
+              Daily trends for memory management efficiency and syntax exception rates
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={codeStackByDay} margin={{ top: 8, right: 48, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="mem" domain={[0, 100]} unit="%" orientation="left" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="syn" domain={[0, 100]} unit="%" orientation="right" tick={{ fontSize: 11 }} />
+                <Tooltip
+                  formatter={(value, name) => {
+                    if (name === "memory") return [`${value ?? 0}%`, "Avg memory efficiency"];
+                    if (name === "syntax") return [`${value ?? 0}%`, "Avg syntax exceptions"];
+                    return [value, String(name)];
+                  }}
+                />
+                <Legend />
+                <Line
+                  yAxisId="mem"
+                  type="monotone"
+                  dataKey="memory"
+                  name="Memory efficiency"
+                  stroke={CHART_PASS}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+                <Line
+                  yAxisId="syn"
+                  type="monotone"
+                  dataKey="syntax"
+                  name="Syntax exceptions"
+                  stroke={CHART_PRIMARY}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {gameSlug === "sensor-sync" && sensorByDay.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Practice day — sensor logic & routing</CardTitle>
+            <CardDescription>
+              Calendar practice days: misconfiguration rate vs routing efficiency learning curves
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={sensorByDay} margin={{ top: 8, right: 48, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="route" domain={[0, 100]} unit="%" orientation="left" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="mis" domain={[0, 100]} unit="%" orientation="right" tick={{ fontSize: 11 }} />
+                <Tooltip
+                  formatter={(value, name) => {
+                    if (name === "routing") return [`${value ?? 0}%`, "Avg routing efficiency"];
+                    if (name === "misconfig") return [`${value ?? 0}%`, "Avg misconfiguration"];
+                    return [value, String(name)];
+                  }}
+                  labelFormatter={(_, payload) => {
+                    const p = payload?.[0]?.payload as { tries?: number } | undefined;
+                    return p?.tries
+                      ? `${p.tries} level tr${p.tries === 1 ? "y" : "ies"}`
+                      : "";
+                  }}
+                />
+                <Legend />
+                <Line
+                  yAxisId="route"
+                  type="monotone"
+                  dataKey="routing"
+                  name="Routing efficiency"
+                  stroke={CHART_PASS}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+                <Line
+                  yAxisId="mis"
+                  type="monotone"
+                  dataKey="misconfig"
+                  name="Misconfiguration"
+                  stroke={CHART_PRIMARY}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {gameSlug === "algo-bot" && algoDebugByDay.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Practice day learning curve</CardTitle>
+            <CardDescription>
+              Daily average efficiency vs compile/run attempts — scan how optimization and
+              debugging improve over calendar practice days
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={algoDebugByDay} margin={{ top: 8, right: 48, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_MUTED} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis
+                  yAxisId="eff"
+                  domain={[0, 100]}
+                  tick={{ fontSize: 11 }}
+                  unit="%"
+                  orientation="left"
+                />
+                <YAxis
+                  yAxisId="runs"
+                  orientation="right"
+                  allowDecimals
+                  tick={{ fontSize: 11 }}
+                />
+                <Tooltip
+                  formatter={(value, name) => {
+                    if (name === "efficiency") return [`${value ?? 0}%`, "Avg efficiency"];
+                    if (name === "avgRuns") return [value, "Avg runs"];
+                    return [value, String(name)];
+                  }}
+                  labelFormatter={(_, payload) => {
+                    const p = payload?.[0]?.payload as { tries?: number } | undefined;
+                    return p?.tries
+                      ? `${p.tries} level tr${p.tries === 1 ? "y" : "ies"}`
+                      : "";
+                  }}
+                />
+                <Legend />
+                <Line
+                  yAxisId="eff"
+                  type="monotone"
+                  dataKey="efficiency"
+                  name="Avg efficiency"
+                  stroke={CHART_PASS}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+                <Line
+                  yAxisId="runs"
+                  type="monotone"
+                  dataKey="avgRuns"
+                  name="Avg runs"
+                  stroke={CHART_PRIMARY}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
       {skillData.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>
-              {gameSlug === "stroop-flex" ? "Stroop breakdown" : "Rotation accuracy"}
+              {gameSlug === "stroop-flex"
+                ? (stroop?.stroopBreakdown ?? "Stroop breakdown")
+                : "Rotation accuracy"}
             </CardTitle>
             <CardDescription>Aggregated across all attempts</CardDescription>
           </CardHeader>

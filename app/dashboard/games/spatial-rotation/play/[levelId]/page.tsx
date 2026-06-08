@@ -6,6 +6,8 @@ import {
   startSpatialSession,
 } from "@/app/actions/games";
 import { SpatialRotationPlayer } from "@/components/games/spatial-rotation-player";
+import { getServerLocale } from "@/lib/i18n/server-locale";
+import { getGameUiMessages } from "@/lib/i18n/game-ui-messages";
 
 type PageProps = {
   params: Promise<{ levelId: string }>;
@@ -45,10 +47,15 @@ export default async function SpatialRotationPlayPage({ params }: PageProps) {
     );
   }
 
+  const { locale, isRtl } = await getServerLocale();
+  const ui = getGameUiMessages(locale);
+
   return (
     <SpatialRotationPlayer
       sessionId={sessionResult.data.sessionId}
       level={sessionResult.data.level}
+      ui={ui}
+      isRtl={isRtl}
     />
   );
 }

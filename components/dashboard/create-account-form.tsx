@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { InlineLoading } from "@/components/ui/page-loading";
 import { Loader2, UserPlus } from "lucide-react";
 
 type CreateAccountFormProps = {
@@ -49,15 +50,18 @@ export function CreateAccountForm({
   const [fullName, setFullName] = useState("");
 
   const showTenantPicker = canPickTenant(actor);
+  const [tenantsLoading, setTenantsLoading] = useState(showTenantPicker);
 
   useEffect(() => {
     if (!showTenantPicker) return;
-    listTenants().then((res) => {
-      if (res.success && res.data.length > 0) {
-        setTenants(res.data);
-        setTenantId(res.data[0].id);
-      }
-    });
+    listTenants()
+      .then((res) => {
+        if (res.success && res.data.length > 0) {
+          setTenants(res.data);
+          setTenantId(res.data[0].id);
+        }
+      })
+      .finally(() => setTenantsLoading(false));
   }, [showTenantPicker]);
 
   function handleSubmit(e: React.FormEvent) {
@@ -152,23 +156,27 @@ export function CreateAccountForm({
             {showTenantPicker && (
               <div className="space-y-2">
                 <Label htmlFor="create-tenant">School (tenant)</Label>
-                <select
-                  id="create-tenant"
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
-                  required
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
+                {tenantsLoading ? (
+                  <InlineLoading label="Loading schools…" className="py-2" />
+                ) : (
+                  <select
+                    id="create-tenant"
+                    value={tenantId}
+                    onChange={(e) => setTenantId(e.target.value)}
+                    required
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {tenants.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             )}
           </div>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || tenantsLoading}>
             {pending ? <Loader2 className="animate-spin" /> : "Create account"}
           </Button>
           {error && (

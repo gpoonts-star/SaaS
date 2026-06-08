@@ -9,7 +9,12 @@ export type Json =
 export type Database = {
   public: {
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      seed_quiz_topics_if_empty: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+    };
     CompositeTypes: Record<string, never>;
     Tables: {
       profiles: {
@@ -20,6 +25,7 @@ export type Database = {
           role: "super_admin" | "tenant_admin" | "teacher" | "student";
           tenant_id: string | null;
           avatar_url: string | null;
+          preferred_locale: string;
           created_at: string;
           updated_at: string;
         };
@@ -30,6 +36,7 @@ export type Database = {
           role?: "super_admin" | "tenant_admin" | "teacher" | "student";
           tenant_id?: string | null;
           avatar_url?: string | null;
+          preferred_locale?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -40,6 +47,7 @@ export type Database = {
           role?: "super_admin" | "tenant_admin" | "teacher" | "student";
           tenant_id?: string | null;
           avatar_url?: string | null;
+          preferred_locale?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -326,6 +334,7 @@ export type Database = {
           xp_earned: number;
           config_snapshot: Json | null;
           live_room_id: string | null;
+          locale: string | null;
           started_at: string;
           ended_at: string | null;
         };
@@ -345,6 +354,7 @@ export type Database = {
           xp_earned?: number;
           config_snapshot?: Json | null;
           live_room_id?: string | null;
+          locale?: string | null;
           started_at?: string;
           ended_at?: string | null;
         };
@@ -364,6 +374,7 @@ export type Database = {
           xp_earned?: number;
           config_snapshot?: Json | null;
           live_room_id?: string | null;
+          locale?: string | null;
           started_at?: string;
           ended_at?: string | null;
         };
@@ -409,6 +420,7 @@ export type Database = {
           user_id: string;
           game_level_id: string;
           level_sort_order: number;
+          locale: string;
           played_at: string;
           score: number;
           max_score: number;
@@ -431,6 +443,7 @@ export type Database = {
           user_id: string;
           game_level_id: string;
           level_sort_order: number;
+          locale?: string;
           played_at?: string;
           score: number;
           max_score: number;
@@ -502,6 +515,234 @@ export type Database = {
           passed: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["spatial_rotation_attempt_history"]["Insert"]>;
+        Relationships: [];
+      };
+      algo_bot_attempt_history: {
+        Row: {
+          id: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          blocks_used: number;
+          optimal_blocks: number;
+          blocks_expanded: number;
+          run_attempts: number;
+          steps_executed: number;
+          max_steps: number;
+          efficiency_pct: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at?: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          blocks_used: number;
+          optimal_blocks: number;
+          blocks_expanded: number;
+          run_attempts?: number;
+          steps_executed: number;
+          max_steps: number;
+          efficiency_pct: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Update: Partial<Database["public"]["Tables"]["algo_bot_attempt_history"]["Insert"]>;
+        Relationships: [];
+      };
+      sensor_sync_attempt_history: {
+        Row: {
+          id: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          sensors_placed: number;
+          optimal_sensors: number;
+          misconfig_pct: number;
+          routing_efficiency_pct: number;
+          sim_run_attempts: number;
+          steps_executed: number;
+          optimal_steps: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at?: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          sensors_placed: number;
+          optimal_sensors: number;
+          misconfig_pct: number;
+          routing_efficiency_pct: number;
+          sim_run_attempts?: number;
+          steps_executed: number;
+          optimal_steps: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Update: Partial<Database["public"]["Tables"]["sensor_sync_attempt_history"]["Insert"]>;
+        Relationships: [];
+      };
+      code_stack_attempt_history: {
+        Row: {
+          id: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          ops_used: number;
+          optimal_ops: number;
+          memory_efficiency_pct: number;
+          syntax_exception_pct: number;
+          exceptions_count: number;
+          run_attempts: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          user_id: string;
+          game_level_id: string;
+          level_sort_order: number;
+          played_at?: string;
+          score: number;
+          max_score: number;
+          accuracy_pct: number;
+          ops_used: number;
+          optimal_ops: number;
+          memory_efficiency_pct: number;
+          syntax_exception_pct: number;
+          exceptions_count?: number;
+          run_attempts?: number;
+          duration_ms: number;
+          xp_earned: number;
+          passed: boolean;
+        };
+        Update: Partial<Database["public"]["Tables"]["code_stack_attempt_history"]["Insert"]>;
+        Relationships: [];
+      };
+      quiz_topics: {
+        Row: {
+          id: string;
+          slug: string;
+          title: string;
+          description: string | null;
+          category: string;
+          questions: Json;
+          question_count: number;
+          question_duration_sec: number;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          title: string;
+          description?: string | null;
+          category: string;
+          questions: Json;
+          question_count: number;
+          question_duration_sec?: number;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["quiz_topics"]["Insert"]>;
+        Relationships: [];
+      };
+      live_quiz_sessions: {
+        Row: {
+          id: string;
+          class_id: string;
+          topic_id: string;
+          host_teacher_id: string;
+          status: string;
+          allow_offline: boolean;
+          current_question_index: number;
+          question_started_at: string | null;
+          join_code: string;
+          started_at: string | null;
+          ended_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          class_id: string;
+          topic_id: string;
+          host_teacher_id: string;
+          status?: string;
+          allow_offline?: boolean;
+          current_question_index?: number;
+          question_started_at?: string | null;
+          join_code: string;
+          started_at?: string | null;
+          ended_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["live_quiz_sessions"]["Insert"]>;
+        Relationships: [];
+      };
+      live_quiz_participants: {
+        Row: {
+          id: string;
+          session_id: string;
+          student_id: string;
+          score: number;
+          answers: Json;
+          offline_answers: Json;
+          offline_score: number;
+          joined_at: string;
+          finished_live_at: string | null;
+          finished_offline_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          student_id: string;
+          score?: number;
+          answers?: Json;
+          offline_answers?: Json;
+          offline_score?: number;
+          joined_at?: string;
+          finished_live_at?: string | null;
+          finished_offline_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["live_quiz_participants"]["Insert"]>;
         Relationships: [];
       };
     };

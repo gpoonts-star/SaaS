@@ -9,6 +9,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Lock, CheckCircle2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { themeFromIconKey, type GameIconKey } from "@/lib/games/game-theme";
+import { formatGameUi, type GameUiCommon } from "@/lib/i18n/game-ui-messages";
 
 export type GameLevelListItem = {
   id: string;
@@ -28,6 +30,9 @@ type GameLevelListProps = {
   description: string;
   levels: GameLevelListItem[];
   playPathPrefix: string;
+  iconKey?: GameIconKey | string;
+  labels: Pick<GameUiCommon, "locked" | "upToXp" | "playerLevel">;
+  isRtl?: boolean;
 };
 
 export function GameLevelList({
@@ -35,82 +40,99 @@ export function GameLevelList({
   description,
   levels,
   playPathPrefix,
+  iconKey = "default",
+  labels,
+  isRtl,
 }: GameLevelListProps) {
+  const theme = themeFromIconKey(iconKey);
+
   return (
-    <Card>
+    <Card dir={isRtl ? "rtl" : undefined}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {levels.map((level) => (
-          <LevelRow
-            key={level.id}
-            level={level}
-            href={`${playPathPrefix}/${level.id}`}
-          />
-        ))}
+      <CardContent>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {levels.map((level) => (
+            <LevelTile
+              key={level.id}
+              level={level}
+              href={`${playPathPrefix}/${level.id}`}
+              theme={theme}
+              labels={labels}
+            />
+          ))}
+        </div>
       </CardContent>
     </Card>
   );
 }
 
-function LevelRow({
+function LevelTile({
   level,
   href,
+  theme,
+  labels,
 }: {
   level: GameLevelListItem;
   href: string;
+  theme: ReturnType<typeof themeFromIconKey>;
+  labels: Pick<GameUiCommon, "locked" | "upToXp" | "playerLevel">;
 }) {
   const inner = (
     <div
       className={cn(
-        "flex items-center gap-4 rounded-xl border p-4 transition-colors",
+        "flex h-full min-h-[140px] flex-col gap-3 rounded-xl border p-4 transition-colors",
         level.unlocked
-          ? "hover:border-primary/40 hover:bg-accent/30"
+          ? "hover:border-primary/40 hover:bg-accent/20"
           : "bg-muted/20 opacity-60"
       )}
     >
-      <div
-        className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-          level.completed
-            ? "bg-primary text-primary-foreground"
-            : level.unlocked
-              ? "border-2 border-primary bg-primary/10 text-primary"
-              : "bg-muted text-muted-foreground"
-        )}
-      >
-        {level.completed ? (
-          <CheckCircle2 className="h-5 w-5" />
-        ) : level.unlocked ? (
-          level.sort_order
-        ) : (
-          <Lock className="h-4 w-4" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold">{level.title}</p>
-        <p className="line-clamp-1 text-sm text-muted-foreground">
-          {level.description}
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {level.meta}
-          <span className="inline-flex items-center gap-0.5">
-            <Zap className="h-3 w-3 text-primary" />
-            up to {level.base_xp} XP
-          </span>
-          {level.min_player_level > 1 && <span>· Lv.{level.min_player_level}+</span>}
+      <div className="flex items-start justify-between gap-2">
+        <div
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold",
+            level.completed
+              ? theme.levelBadgeDone
+              : level.unlocked
+                ? theme.levelBadgeOpen
+                : theme.levelBadge
+          )}
+        >
+          {level.completed ? (
+            <CheckCircle2 className="h-5 w-5" />
+          ) : level.unlocked ? (
+            level.sort_order
+          ) : (
+            <Lock className="h-4 w-4" />
+          )}
         </div>
-        </div>
-      <div className="shrink-0 text-right">
         {level.completed && level.best_accuracy_pct != null && (
-          <Badge variant="outline" className="border-primary/30 text-primary">
+          <Badge variant="outline" className="shrink-0 text-[10px]">
             {Math.round(level.best_accuracy_pct)}%
           </Badge>
         )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 font-semibold leading-snug">{level.title}</p>
+        {level.description && (
+          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+            {level.description}
+          </p>
+        )}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+        {level.meta}
+        <span className="inline-flex items-center gap-0.5">
+          <Zap className="h-3 w-3 text-primary" />
+          {formatGameUi(labels.upToXp, { xp: level.base_xp })}
+        </span>
+        {level.min_player_level > 1 && (
+          <span>{formatGameUi(labels.playerLevel, { level: level.min_player_level })}</span>
+        )}
         {!level.unlocked && (
-          <span className="text-xs text-muted-foreground">Locked</span>
+          <span className="font-medium text-muted-foreground">{labels.locked}</span>
         )}
       </div>
     </div>

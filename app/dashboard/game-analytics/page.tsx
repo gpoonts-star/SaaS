@@ -7,6 +7,7 @@ import {
 } from "@/app/actions/game-analytics";
 import { GameAnalyticsDashboard } from "@/components/analytics/game-analytics-dashboard";
 import { BarChart3 } from "lucide-react";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 
 export default async function GameAnalyticsPage() {
   const supabase = await createClient();
@@ -34,17 +35,19 @@ export default async function GameAnalyticsPage() {
   const games = gamesResult.success ? gamesResult.data : [];
   const students = studentsResult.success ? studentsResult.data : [];
 
+  const { messages: t } = await getServerLocale();
+
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           <BarChart3 className="h-7 w-7 text-primary" />
-          Game improvement analytics
+          {t.gameAnalytics.title}
         </h1>
         <p className="mt-1 text-muted-foreground">
           {profile.role === "teacher"
-            ? "Track how students improve across mind games — retries until pass and session-over-session progress."
-            : "School-wide view of student game progress and improvement trends."}
+            ? t.gameAnalytics.teacherDesc
+            : t.gameAnalytics.adminDesc}
         </p>
       </div>
 

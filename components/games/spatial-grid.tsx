@@ -8,6 +8,7 @@ type SpatialGridProps = {
   size: number;
   className?: string;
   cellClassName?: string;
+  filledClassName?: string;
 };
 
 export function SpatialGrid({
@@ -15,6 +16,7 @@ export function SpatialGrid({
   size,
   className,
   cellClassName,
+  filledClassName = "bg-indigo-600 shadow-sm",
 }: SpatialGridProps) {
   const cells = maskToCells(mask, size);
 
@@ -30,9 +32,7 @@ export function SpatialGrid({
           key={i}
           className={cn(
             "aspect-square w-8 rounded-sm border border-border/60 sm:w-10",
-            filled
-              ? "bg-primary shadow-sm"
-              : "bg-muted/40",
+            filled ? filledClassName : "bg-muted/40",
             cellClassName
           )}
         />

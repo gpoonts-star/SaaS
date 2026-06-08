@@ -2,8 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { updateMyProfile } from "@/app/actions/profile";
+import {
+  LOCALE_LABELS,
+  normalizeLocale,
+  SUPPORTED_LOCALES,
+  type AppLocale,
+} from "@/lib/i18n/locale";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import type { Profile } from "@/lib/types";
-import { ROLE_LABELS, ROLE_THEME } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,9 +49,14 @@ export function ProfileSettingsForm({
   profile,
   tenantName,
 }: ProfileSettingsFormProps) {
+  const t = usePlatformMessages();
+  const p = t.profile;
   const [pending, startTransition] = useTransition();
   const [fullName, setFullName] = useState(profile.full_name);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url ?? "");
+  const [preferredLocale, setPreferredLocale] = useState<AppLocale>(
+    normalizeLocale(profile.preferred_locale)
+  );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -62,8 +73,8 @@ export function ProfileSettingsForm({
 
   const schoolLabel =
     profile.role === "super_admin"
-      ? "LearnSphere Platform"
-      : tenantName ?? "Not assigned";
+      ? p.platformName
+      : tenantName ?? p.notAssigned;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +85,7 @@ export function ProfileSettingsForm({
       const result = await updateMyProfile({
         full_name: fullName,
         avatar_url: avatarUrl.trim() || null,
+        preferred_locale: preferredLocale,
       });
 
       if (!result.success) {
@@ -87,11 +99,8 @@ export function ProfileSettingsForm({
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">My profile</h1>
-        <p className="mt-1 text-muted-foreground">
-          Manage how you appear across LearnSphere. Your role and school are set
-          by an administrator.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">{p.title}</h1>
+        <p className="mt-1 text-muted-foreground">{p.subtitle}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -107,13 +116,13 @@ export function ProfileSettingsForm({
                 </AvatarFallback>
               </Avatar>
               <h2 className="mt-4 text-lg font-semibold tracking-tight">
-                {fullName || "Your name"}
+                {fullName || p.yourName}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {profile.email ?? "No email"}
+                {profile.email ?? p.noEmail}
               </p>
               <Badge className="mt-3 bg-primary/15 text-primary hover:bg-primary/15">
-                {ROLE_LABELS[profile.role]}
+                {t.roleLabels[profile.role]}
               </Badge>
             </div>
           </div>
@@ -123,21 +132,21 @@ export function ProfileSettingsForm({
               <div className="flex items-start gap-3">
                 <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
-                  <dt className="text-muted-foreground">Organization</dt>
+                  <dt className="text-muted-foreground">{p.organization}</dt>
                   <dd className="font-medium">{schoolLabel}</dd>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Shield className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
-                  <dt className="text-muted-foreground">Workspace</dt>
-                  <dd className="font-medium">{ROLE_THEME[profile.role].label}</dd>
+                  <dt className="text-muted-foreground">{p.workspace}</dt>
+                  <dd className="font-medium">{t.roleThemes[profile.role]}</dd>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
-                  <dt className="text-muted-foreground">Member since</dt>
+                  <dt className="text-muted-foreground">{p.memberSince}</dt>
                   <dd className="font-medium">
                     {formatMemberSince(profile.created_at)}
                   </dd>
@@ -152,27 +161,43 @@ export function ProfileSettingsForm({
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <User className="h-5 w-5 text-primary" />
-                Personal information
+                {p.personalInfo}
               </CardTitle>
-              <CardDescription>
-                Changes apply to your dashboard and how others see your name.
-              </CardDescription>
+              <CardDescription>{p.personalInfoDesc}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-2">
-                  <Label htmlFor="profile-name">Full name</Label>
+                  <Label htmlFor="profile-name">{p.fullName}</Label>
                   <Input
                     id="profile-name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your display name"
+                    placeholder={p.displayNamePlaceholder}
                     required
                     className="h-10"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="profile-avatar">Profile photo URL</Label>
+                  <Label htmlFor="profile-locale">{p.language}</Label>
+                  <select
+                    id="profile-locale"
+                    value={preferredLocale}
+                    onChange={(e) =>
+                      setPreferredLocale(normalizeLocale(e.target.value))
+                    }
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {SUPPORTED_LOCALES.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {LOCALE_LABELS[loc]}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground">{p.languageHint}</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="profile-avatar">{p.avatarUrl}</Label>
                   <Input
                     id="profile-avatar"
                     type="url"
@@ -181,23 +206,20 @@ export function ProfileSettingsForm({
                     onChange={(e) => setAvatarUrl(e.target.value)}
                     className="h-10"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Paste a direct link to an image. Leave empty to use your
-                    initials.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{p.avatarHint}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Button type="submit" disabled={pending} className="min-w-[120px]">
                     {pending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      "Save changes"
+                      p.saveChanges
                     )}
                   </Button>
                   {success && (
                     <span className="inline-flex items-center gap-1.5 text-sm text-primary">
                       <CheckCircle2 className="h-4 w-4" />
-                      Saved successfully
+                      {p.saved}
                     </span>
                   )}
                 </div>
@@ -212,37 +234,34 @@ export function ProfileSettingsForm({
 
           <Card className="border-dashed">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Account details</CardTitle>
-              <CardDescription>Managed by your organization</CardDescription>
+              <CardTitle className="text-base">{p.accountDetails}</CardTitle>
+              <CardDescription>{p.accountDetailsDesc}</CardDescription>
             </CardHeader>
             <CardContent>
               <ul className="divide-y rounded-lg border bg-muted/20">
                 <li className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
                   <span className="inline-flex items-center gap-2 text-muted-foreground">
                     <Mail className="h-4 w-4" />
-                    Email
+                    {p.email}
                   </span>
                   <span className="font-medium">{profile.email ?? "—"}</span>
                 </li>
                 <li className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
                   <span className="inline-flex items-center gap-2 text-muted-foreground">
                     <Shield className="h-4 w-4" />
-                    Role
+                    {p.role}
                   </span>
-                  <Badge variant="secondary">{ROLE_LABELS[profile.role]}</Badge>
+                  <Badge variant="secondary">{t.roleLabels[profile.role]}</Badge>
                 </li>
                 <li className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
                   <span className="inline-flex items-center gap-2 text-muted-foreground">
                     <Building2 className="h-4 w-4" />
-                    School
+                    {p.school}
                   </span>
                   <span className="text-right font-medium">{schoolLabel}</span>
                 </li>
               </ul>
-              <p className="mt-4 text-xs text-muted-foreground">
-                To change your email, role, or school assignment, contact your
-                administrator.
-              </p>
+              <p className="mt-4 text-xs text-muted-foreground">{p.contactAdmin}</p>
             </CardContent>
           </Card>
         </div>

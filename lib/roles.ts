@@ -18,6 +18,7 @@ import {
   UserCog,
   Globe,
   UserCircle,
+  Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -68,6 +69,7 @@ export const ROLE_NAV: Record<UserRole, NavItem[]> = {
     { title: "My Students", href: "/dashboard/students", icon: GraduationCap },
     { title: "Classrooms", href: "/dashboard/classrooms", icon: BookOpen },
     { title: "Game Analytics", href: "/dashboard/game-analytics", icon: BarChart3 },
+    { title: "AI Level Builder", href: "/dashboard/level-builder", icon: Wand2 },
     { title: "Live Quiz Room", href: "/dashboard/live-quiz", icon: Radio, badge: "Live" },
     { title: "Roster", href: "/dashboard/roster", icon: ClipboardList },
     { title: "My Profile", href: "/dashboard/profile", icon: UserCircle },
@@ -75,6 +77,7 @@ export const ROLE_NAV: Record<UserRole, NavItem[]> = {
   student: [
     { title: "My Hub", href: "/dashboard", icon: Zap },
     { title: "My Classes", href: "/dashboard/classrooms", icon: BookOpen },
+    { title: "Live Quizzes", href: "/dashboard/live-quiz", icon: Radio, badge: "Live" },
     { title: "Mind Games", href: "/dashboard/games", icon: Gamepad2 },
     { title: "Robotics Lab", href: "/dashboard/robotics", icon: Bot },
     { title: "Achievements", href: "/dashboard/achievements", icon: Trophy },

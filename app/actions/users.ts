@@ -300,6 +300,7 @@ export async function getStudentById(
     role: "student",
     tenant_id: pending.tenant_id,
     avatar_url: null,
+    preferred_locale: "en",
     created_at: pending.created_at,
     updated_at: pending.created_at,
   };

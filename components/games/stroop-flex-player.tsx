@@ -5,12 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { completeStroopSession } from "@/app/actions/games";
 import type { StroopLevelView } from "@/app/actions/games";
-import {
-  STROOP_COLOR_DEFS,
-  generateStroopRounds,
-  type StroopColorKey,
-  type StroopRound,
-} from "@/lib/games/stroop";
+import { generateStroopRounds, type StroopColorKey, type StroopRound } from "@/lib/games/stroop";
+import { formatStroop } from "@/lib/i18n/stroop-messages";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -33,6 +29,10 @@ type StroopFlexPlayerProps = {
 
 export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
   const router = useRouter();
+  const m = level.messages;
+  const colors = level.colorDefs;
+  const isRtl = level.locale === "ar";
+
   const [pending, startTransition] = useTransition();
   const [phase, setPhase] = useState<GamePhase>("ready");
   const [countdown, setCountdown] = useState(3);
@@ -201,7 +201,10 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
   if (phase === "results") {
     const passed = (results?.accuracyPct ?? 0) >= 60;
     return (
-      <div className="mx-auto max-w-lg space-y-6 text-center">
+      <div
+        className="mx-auto max-w-lg space-y-6 text-center"
+        dir={isRtl ? "rtl" : undefined}
+      >
         <div
           className={cn(
             "mx-auto flex h-20 w-20 items-center justify-center rounded-full",
@@ -216,12 +219,15 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
         </div>
         <div>
           <h2 className="text-2xl font-bold">
-            {passed ? "Level complete!" : "Keep practicing"}
+            {passed ? m.levelComplete : m.keepPracticing}
           </h2>
           <p className="mt-2 text-muted-foreground">
             {results
-              ? `${results.accuracyPct}% accuracy · ${results.score}/${results.maxScore} points`
-              : "Could not save results. Try again."}
+              ? `${results.accuracyPct}% · ${formatStroop(m.accuracyPoints, {
+                  score: results.score,
+                  max: results.maxScore,
+                })}`
+              : m.couldNotSave}
           </p>
         </div>
         {results && (
@@ -230,21 +236,22 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
               <Zap className="h-5 w-5" />+{results.xpEarned} XP
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Total {results.totalXp.toLocaleString()} XP · Level {results.level}
+              {formatStroop(m.totalXpLevel, {
+                xp: results.totalXp.toLocaleString(),
+                level: results.level,
+              })}
             </p>
             {results.leveledUp && (
-              <Badge className="mt-3 bg-primary text-primary-foreground">
-                Level up!
-              </Badge>
+              <Badge className="mt-3 bg-primary text-primary-foreground">{m.levelUp}</Badge>
             )}
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <Button asChild variant="outline">
-            <Link href="/dashboard/games/stroop-flex">Level map</Link>
+            <Link href="/dashboard/games/stroop-flex">{m.levelMap}</Link>
           </Button>
           <Button asChild>
-            <Link href="/dashboard/games">All games</Link>
+            <Link href="/dashboard/games">{m.allGames}</Link>
           </Button>
         </div>
       </div>
@@ -252,16 +259,19 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div
+      className="mx-auto max-w-xl space-y-6"
+      dir={isRtl ? "rtl" : undefined}
+    >
       <div className="flex items-center justify-between gap-4">
         <Button variant="ghost" size="sm" className="gap-2" asChild>
           <Link href="/dashboard/games/stroop-flex">
-            <ArrowLeft className="h-4 w-4" />
-            Exit
+            <ArrowLeft className={cn("h-4 w-4", isRtl && "rotate-180")} />
+            {m.exit}
           </Link>
         </Button>
         <Badge variant="outline">
-          Round {Math.min(roundIndex + 1, rounds.length)}/{rounds.length}
+          {m.round} {Math.min(roundIndex + 1, rounds.length)}/{rounds.length}
         </Badge>
       </div>
 
@@ -269,22 +279,22 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
         <p className="text-sm font-medium text-primary">{level.title}</p>
         <h1 className="mt-1 flex items-center justify-center gap-2 text-xl font-bold">
           <Brain className="h-5 w-5 text-primary" />
-          Stroop Flex
+          {m.gameTitle}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Tap the <strong className="text-foreground">ink color</strong>, not the word
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{m.tapInkNotWord}</p>
       </div>
 
       {phase === "ready" && (
         <div className="rounded-2xl border bg-card p-8 text-center shadow-sm">
           <Sparkles className="mx-auto h-10 w-10 text-primary" />
           <p className="mt-4 text-muted-foreground">
-            {level.config.rounds} rounds ·{" "}
-            {(level.config.timePerRoundMs / 1000).toFixed(1)}s each
+            {formatStroop(m.roundsEach, {
+              rounds: level.config.rounds,
+              seconds: (level.config.timePerRoundMs / 1000).toFixed(1),
+            })}
           </p>
           <Button className="mt-6 w-full sm:w-auto" size="lg" onClick={startCountdown}>
-            Start level
+            {m.startLevel}
           </Button>
         </div>
       )}
@@ -292,7 +302,7 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
       {phase === "countdown" && (
         <div className="flex min-h-[280px] items-center justify-center rounded-2xl border bg-card">
           <span className="animate-pulse text-7xl font-bold tabular-nums text-primary">
-            {countdown || "Go!"}
+            {countdown || m.go}
           </span>
         </div>
       )}
@@ -318,9 +328,9 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
           >
             <p
               className="select-none text-5xl font-black tracking-widest sm:text-6xl"
-              style={{ color: STROOP_COLOR_DEFS[currentRound.inkKey].hex }}
+              style={{ color: colors[currentRound.inkKey].hex }}
             >
-              {STROOP_COLOR_DEFS[currentRound.wordKey].word}
+              {colors[currentRound.wordKey].word}
             </p>
             {feedback && (
               <p
@@ -330,15 +340,15 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
                 )}
               >
                 {feedback === "correct"
-                  ? "Nice!"
-                  : `Ink was ${STROOP_COLOR_DEFS[currentRound.inkKey].label}`}
+                  ? m.nice
+                  : `${m.inkWas} ${colors[currentRound.inkKey].label}`}
               </p>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             {currentRound.choices.map((key) => {
-              const def = STROOP_COLOR_DEFS[key];
+              const def = colors[key];
               return (
                 <button
                   key={key}
@@ -362,7 +372,7 @@ export function StroopFlexPlayer({ sessionId, level }: StroopFlexPlayerProps) {
       {pending && (
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Saving progress…
+          {m.saving}
         </p>
       )}
     </div>

@@ -7,7 +7,7 @@ import {
   type AnalyticsStudentOption,
   type GameAnalyticsPayload,
 } from "@/app/actions/game-analytics";
-import { StudentAnalyticsCharts } from "@/components/analytics/student-analytics-charts";
+import { StudentAnalyticsResults } from "@/components/analytics/student-analytics-results";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,11 +20,17 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
+import { PageLoading } from "@/components/ui/page-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart3,
+  Bot,
   Brain,
   Grid3x3,
+  Layers,
   Loader2,
+  Radio,
   Search,
   Users,
 } from "lucide-react";
@@ -37,6 +43,9 @@ type GameAnalyticsDashboardProps = {
 function GameIcon({ iconKey }: { iconKey: string | null }) {
   if (iconKey === "spatial") return <Grid3x3 className="h-6 w-6" />;
   if (iconKey === "stroop") return <Brain className="h-6 w-6" />;
+  if (iconKey === "algo") return <Bot className="h-6 w-6" />;
+  if (iconKey === "sensor") return <Radio className="h-6 w-6" />;
+  if (iconKey === "stack") return <Layers className="h-6 w-6" />;
   return <BarChart3 className="h-6 w-6" />;
 }
 
@@ -44,6 +53,7 @@ export function GameAnalyticsDashboard({
   initialGames,
   initialStudents,
 }: GameAnalyticsDashboardProps) {
+  const ga = usePlatformMessages().gameAnalytics;
   const [games] = useState(initialGames);
   const [students] = useState(initialStudents);
   const [selectedGame, setSelectedGame] = useState<string | null>(
@@ -98,7 +108,7 @@ export function GameAnalyticsDashboard({
     <div className="space-y-8">
       <section className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold">1. Choose a game</h2>
+          <h2 className="text-lg font-semibold">1. {ga.selectGame}</h2>
           <p className="text-sm text-muted-foreground">
             Analytics use compact attempt history and session records.
           </p>
@@ -131,7 +141,13 @@ export function GameAnalyticsDashboard({
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {game.slug === "stroop-flex"
                     ? "Congruent / incongruent trends"
-                    : "Rotation angle breakdown"}
+                    : game.slug === "algo-bot"
+                      ? "Code efficiency & debugging runs by practice day"
+                      : game.slug === "sensor-sync"
+                        ? "Misconfiguration rate & routing efficiency by practice day"
+                        : game.slug === "code-stack"
+                          ? "Memory efficiency & syntax exceptions by practice day"
+                          : "Rotation angle breakdown"}
                 </p>
               </div>
             </button>
@@ -139,7 +155,7 @@ export function GameAnalyticsDashboard({
         </div>
         {games.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No solo games found. Run migrations 010–011.
+            No solo games found. Run migrations 010–020.
           </p>
         )}
       </section>
@@ -147,15 +163,13 @@ export function GameAnalyticsDashboard({
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold">2. Select students</h2>
-            <p className="text-sm text-muted-foreground">
-              Up to 8 students · from your classes
-            </p>
+            <h2 className="text-lg font-semibold">2. {ga.selectStudents}</h2>
+            <p className="text-sm text-muted-foreground">{ga.compareUpTo}</p>
           </div>
           <div className="relative w-full sm:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search name, email, class…"
+              placeholder={ga.searchStudents}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -173,9 +187,7 @@ export function GameAnalyticsDashboard({
           <CardContent className="max-h-64 space-y-2 overflow-y-auto">
             {filteredStudents.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {students.length === 0
-                  ? "No students in your classes yet."
-                  : "No students match your search."}
+                {students.length === 0 ? ga.noStudents : ga.noSearchMatch}
               </p>
             ) : (
               filteredStudents.map((student) => {
@@ -226,33 +238,42 @@ export function GameAnalyticsDashboard({
           {pending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading analytics…
+              {ga.loadAnalyticsWithAi}
             </>
           ) : (
             <>
               <BarChart3 className="h-4 w-4" />
-              View improvement stats
+              {ga.loadAnalytics}
             </>
           )}
         </Button>
         {error && <p className="text-sm text-destructive">{error}</p>}
       </section>
 
+      {pending && !payload && (
+        <section className="space-y-4" aria-busy="true" aria-live="polite">
+          <PageLoading label={ga.loadAnalyticsWithAi} compact />
+          <div className="space-y-3 rounded-xl border bg-card p-6">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </section>
+      )}
+
       {payload && payload.students.length > 0 && (
         <section className="space-y-4">
           <div>
             <h2 className="text-lg font-semibold">3. Results — {payload.gameTitle}</h2>
-            <p className="text-sm text-muted-foreground">
-              Improvement is measured from first try to pass per level, and between
-              consecutive practice days (not individual retries).
-            </p>
+            <p className="text-sm text-muted-foreground">{ga.resultsHint}</p>
           </div>
 
           {payload.students.length === 1 ? (
-            <StudentAnalyticsCharts
+            <StudentAnalyticsResults
               bundle={payload.students[0]}
               levelTitles={payload.levelTitles}
               gameSlug={payload.gameSlug}
+              stroopMessages={payload.stroopMessages}
             />
           ) : (
             <Tabs defaultValue={payload.students[0].studentId}>
@@ -268,10 +289,11 @@ export function GameAnalyticsDashboard({
               </TabsList>
               {payload.students.map((s) => (
                 <TabsContent key={s.studentId} value={s.studentId}>
-                  <StudentAnalyticsCharts
+                  <StudentAnalyticsResults
                     bundle={s}
                     levelTitles={payload.levelTitles}
                     gameSlug={payload.gameSlug}
+                    stroopMessages={payload.stroopMessages}
                   />
                 </TabsContent>
               ))}

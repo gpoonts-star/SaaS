@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate": "node scripts/apply-migration.mjs"
+    "db:migrate": "node scripts/apply-migration.mjs",
+    "validate:sensor-sync": "npx tsx -e \"import { validateAllSensorSyncFixtures } from './lib/games/sensor-sync-levels.ts'; validateAllSensorSyncFixtures(); console.log('All Sensor Sync levels OK');\"",
+    "validate:code-stack": "npx tsx -e \"import { validateAllCodeStackFixtures } from './lib/games/code-stack-levels.ts'; validateAllCodeStackFixtures(); console.log('All Code Stack levels OK');\""
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
@@ -27,7 +29,9 @@
     "next": "16.2.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-markdown": "^10.1.0",
     "recharts": "^3.8.1",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {

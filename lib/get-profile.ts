@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { normalizeLocale } from "@/lib/i18n/locale";
 import type { Profile } from "@/lib/types";
 import type { User } from "@supabase/supabase-js";
 
@@ -24,5 +25,10 @@ export async function getProfile(user: User): Promise<Profile> {
     );
   }
 
-  return data as Profile;
+  return {
+    ...(data as Profile),
+    preferred_locale: normalizeLocale(
+      (data as Profile & { preferred_locale?: string }).preferred_locale
+    ),
+  };
 }

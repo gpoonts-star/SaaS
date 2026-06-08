@@ -11,6 +11,7 @@ export type Profile = {
   role: UserRole;
   tenant_id: string | null;
   avatar_url: string | null;
+  preferred_locale: string;
   created_at: string;
   updated_at: string;
 };

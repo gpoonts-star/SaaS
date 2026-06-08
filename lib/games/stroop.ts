@@ -1,21 +1,94 @@
 /** Stroop Flex — client-side round generation (validated server-side on submit). */
 
-export const STROOP_COLOR_DEFS = {
-  red: { label: "Red", hex: "#dc2626", word: "RED" },
-  blue: { label: "Blue", hex: "#2563eb", word: "BLUE" },
-  green: { label: "Green", hex: "#16a34a", word: "GREEN" },
-  yellow: { label: "Yellow", hex: "#ca8a04", word: "YELLOW" },
-  purple: { label: "Purple", hex: "#9333ea", word: "PURPLE" },
-  orange: { label: "Orange", hex: "#ea580c", word: "ORANGE" },
-} as const;
+import {
+  DEFAULT_LOCALE,
+  type AppLocale,
+  normalizeLocale,
+} from "@/lib/i18n/locale";
 
-export type StroopColorKey = keyof typeof STROOP_COLOR_DEFS;
+export type StroopColorDef = {
+  label: string;
+  hex: string;
+  word: string;
+};
+
+export const STROOP_COLOR_KEYS = [
+  "red",
+  "blue",
+  "green",
+  "yellow",
+  "purple",
+  "orange",
+] as const;
+
+export type StroopColorKey = (typeof STROOP_COLOR_KEYS)[number];
+
+const COLOR_HEX: Record<StroopColorKey, string> = {
+  red: "#dc2626",
+  blue: "#2563eb",
+  green: "#16a34a",
+  yellow: "#ca8a04",
+  purple: "#9333ea",
+  orange: "#ea580c",
+};
+
+const COLOR_I18N: Record<
+  AppLocale,
+  Record<StroopColorKey, { label: string; word: string }>
+> = {
+  en: {
+    red: { label: "Red", word: "RED" },
+    blue: { label: "Blue", word: "BLUE" },
+    green: { label: "Green", word: "GREEN" },
+    yellow: { label: "Yellow", word: "YELLOW" },
+    purple: { label: "Purple", word: "PURPLE" },
+    orange: { label: "Orange", word: "ORANGE" },
+  },
+  fr: {
+    red: { label: "Rouge", word: "ROUGE" },
+    blue: { label: "Bleu", word: "BLEU" },
+    green: { label: "Vert", word: "VERT" },
+    yellow: { label: "Jaune", word: "JAUNE" },
+    purple: { label: "Violet", word: "VIOLET" },
+    orange: { label: "Orange", word: "ORANGE" },
+  },
+  ar: {
+    red: { label: "أحمر", word: "أحمر" },
+    blue: { label: "أزرق", word: "أزرق" },
+    green: { label: "أخضر", word: "أخضر" },
+    yellow: { label: "أصفر", word: "أصفر" },
+    purple: { label: "بنفسجي", word: "بنفسجي" },
+    orange: { label: "برتقالي", word: "برتقالي" },
+  },
+};
+
+/** @deprecated Use getStroopColorDefs(locale) */
+export const STROOP_COLOR_DEFS = getStroopColorDefs(DEFAULT_LOCALE);
+
+export type StroopColorDefsMap = Record<StroopColorKey, StroopColorDef>;
+
+export function getStroopColorDefs(locale: AppLocale): StroopColorDefsMap {
+  const loc = COLOR_I18N[locale] ?? COLOR_I18N[DEFAULT_LOCALE];
+  const defs = {} as StroopColorDefsMap;
+  for (const key of STROOP_COLOR_KEYS) {
+    defs[key] = {
+      ...loc[key],
+      hex: COLOR_HEX[key],
+    };
+  }
+  return defs;
+}
+
+export function isStroopColorKey(k: string): k is StroopColorKey {
+  return (STROOP_COLOR_KEYS as readonly string[]).includes(k);
+}
 
 export type StroopLevelConfig = {
   rounds: number;
   timePerRoundMs: number;
   congruentPercent: number;
   colorKeys: StroopColorKey[];
+  locale?: AppLocale;
 };
 
 export type StroopRound = {
@@ -26,12 +99,17 @@ export type StroopRound = {
   choices: StroopColorKey[];
 };
 
-export function parseStroopConfig(raw: unknown): StroopLevelConfig {
+export function parseStroopConfig(
+  raw: unknown,
+  locale?: AppLocale
+): StroopLevelConfig {
   const o = raw as Record<string, unknown>;
+  const loc = normalizeLocale(
+    (typeof o.locale === "string" ? o.locale : undefined) ?? locale
+  );
+  const defs = getStroopColorDefs(loc);
   const colorKeys = Array.isArray(o.colorKeys)
-    ? (o.colorKeys as string[]).filter(
-        (k): k is StroopColorKey => k in STROOP_COLOR_DEFS
-      )
+    ? (o.colorKeys as string[]).filter((k): k is StroopColorKey => k in defs)
     : (["red", "blue", "green", "yellow"] as StroopColorKey[]);
 
   return {
@@ -39,6 +117,7 @@ export function parseStroopConfig(raw: unknown): StroopLevelConfig {
     timePerRoundMs: Math.min(8000, Math.max(1200, Number(o.timePerRoundMs) || 3000)),
     congruentPercent: Math.min(100, Math.max(0, Number(o.congruentPercent) ?? 50)),
     colorKeys: colorKeys.length >= 3 ? colorKeys : ["red", "blue", "green", "yellow"],
+    locale: loc,
   };
 }
 

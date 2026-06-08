@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/types";
-import { ROLE_NAV, ROLE_THEME, ROLE_LABELS } from "@/lib/roles";
-import { isNavItemActive, getNavSectionLabel } from "@/lib/nav";
+import { ROLE_NAV, ROLE_THEME } from "@/lib/roles";
+import { isNavItemActive } from "@/lib/nav";
+import { getNavTitle } from "@/lib/i18n/platform-messages";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, School } from "lucide-react";
@@ -21,9 +23,9 @@ export function DashboardSidebar({
   schoolName,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const messages = usePlatformMessages();
   const nav = ROLE_NAV[role];
-  const theme = ROLE_THEME[role];
-  const sectionLabel = getNavSectionLabel(role);
+  const sectionLabel = messages.navSections[role];
 
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
@@ -38,7 +40,7 @@ export function DashboardSidebar({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold tracking-tight">LearnSphere</p>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            {ROLE_LABELS[role]}
+            {messages.roleLabels[role]}
           </p>
         </div>
       </div>
@@ -46,7 +48,7 @@ export function DashboardSidebar({
       {role === "tenant_admin" && schoolName && (
         <div className="border-b border-border px-4 py-3">
           <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Managing
+            {messages.managing}
           </p>
           <p className="truncate text-sm font-medium text-primary">{schoolName}</p>
         </div>
@@ -62,6 +64,7 @@ export function DashboardSidebar({
         {nav.map((item) => {
           const isActive = isNavItemActive(pathname, item.href);
           const Icon = item.icon;
+          const title = getNavTitle(messages, item.href, item.title);
           return (
             <Link
               key={item.href}
@@ -79,10 +82,10 @@ export function DashboardSidebar({
                   isActive ? "text-primary" : "text-muted-foreground"
                 )}
               />
-              <span className="flex-1">{item.title}</span>
+              <span className="flex-1">{title}</span>
               {item.badge && (
                 <Badge className="h-5 bg-primary/15 px-1.5 text-[10px] text-primary hover:bg-primary/15">
-                  {item.badge}
+                  {item.badge === "Live" ? messages.badgeLive : item.badge}
                 </Badge>
               )}
             </Link>
@@ -92,7 +95,9 @@ export function DashboardSidebar({
 
       <div className="border-t border-border p-4">
         <p className="truncate text-sm font-medium">{userName}</p>
-        <p className="text-xs text-muted-foreground">{theme.label} workspace</p>
+        <p className="text-xs text-muted-foreground">
+          {messages.roleThemes[role]} {messages.workspaceSuffix}
+        </p>
       </div>
     </aside>
   );

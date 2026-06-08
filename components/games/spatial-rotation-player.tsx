@@ -22,6 +22,8 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
+import { themeFromIconKey } from "@/lib/games/game-theme";
+import { formatGameUi, type GameUiMessages } from "@/lib/i18n/game-ui-messages";
 import { cn } from "@/lib/utils";
 
 type GamePhase = "ready" | "countdown" | "playing" | "feedback" | "results";
@@ -29,6 +31,8 @@ type GamePhase = "ready" | "countdown" | "playing" | "feedback" | "results";
 type SpatialRotationPlayerProps = {
   sessionId: string;
   level: SpatialLevelView;
+  ui: GameUiMessages;
+  isRtl?: boolean;
 };
 
 type RotationStats = Record<"90" | "180" | "270", { correct: number; total: number }>;
@@ -36,7 +40,11 @@ type RotationStats = Record<"90" | "180" | "270", { correct: number; total: numb
 export function SpatialRotationPlayer({
   sessionId,
   level,
+  ui,
+  isRtl,
 }: SpatialRotationPlayerProps) {
+  const theme = themeFromIconKey("spatial");
+  const GameIcon = theme.Icon;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [phase, setPhase] = useState<GamePhase>("ready");
@@ -235,7 +243,7 @@ export function SpatialRotationPlayer({
           )}
         </div>
         <h2 className="text-2xl font-bold">
-          {passed ? "Level complete!" : "Keep practicing"}
+          {passed ? ui.spatial.complete : ui.spatial.keepTrying}
         </h2>
         {results && (
           <div className="rounded-xl border bg-card p-6">
@@ -258,10 +266,10 @@ export function SpatialRotationPlayer({
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <Button variant="outline" asChild>
-            <Link href="/dashboard/games/spatial-rotation">Level map</Link>
+            <Link href="/dashboard/games/spatial-rotation">{ui.spatial.levelMap}</Link>
           </Button>
           <Button asChild>
-            <Link href="/dashboard/games">All games</Link>
+            <Link href="/dashboard/games">{ui.spatial.allGames}</Link>
           </Button>
         </div>
       </div>
@@ -269,12 +277,12 @@ export function SpatialRotationPlayer({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6" dir={isRtl ? "rtl" : undefined}>
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="sm" className="gap-2" asChild>
           <Link href="/dashboard/games/spatial-rotation">
-            <ArrowLeft className="h-4 w-4" />
-            Exit
+            <ArrowLeft className={cn("h-4 w-4", isRtl && "rotate-180")} />
+            {ui.spatial.exit}
           </Link>
         </Button>
         <Badge variant="outline">
@@ -285,20 +293,17 @@ export function SpatialRotationPlayer({
       <div className="text-center">
         <p className="text-sm font-medium text-primary">{level.title}</p>
         <h1 className="mt-1 flex items-center justify-center gap-2 text-xl font-bold">
-          <Grid3x3 className="h-5 w-5 text-primary" />
-          Spatial Rotation Grid
+          <GameIcon className="h-5 w-5 text-indigo-600" />
+          {ui.spatial.title}
         </h1>
       </div>
 
       {phase === "ready" && (
         <div className="rounded-2xl border bg-card p-8 text-center">
-          <Sparkles className="mx-auto h-10 w-10 text-primary" />
-          <p className="mt-4 text-muted-foreground">
-            Match the target shape after rotation. Study the reference grid, then
-            pick the correct option below.
-          </p>
+          <Sparkles className="mx-auto h-10 w-10 text-indigo-600" />
+          <p className="mt-4 text-muted-foreground">{ui.spatial.pickMatch}</p>
           <Button className="mt-6" size="lg" onClick={startCountdown}>
-            Start level
+            {ui.spatial.startLevel}
           </Button>
         </div>
       )}
@@ -306,7 +311,7 @@ export function SpatialRotationPlayer({
       {phase === "countdown" && (
         <div className="flex min-h-[320px] items-center justify-center rounded-2xl border bg-card">
           <span className="animate-pulse text-7xl font-bold text-primary">
-            {countdown || "Go!"}
+            {countdown || ui.spatial.go}
           </span>
         </div>
       )}
@@ -325,11 +330,9 @@ export function SpatialRotationPlayer({
 
           <div className="rounded-2xl border bg-card p-6">
             <p className="text-center text-sm text-muted-foreground">
-              Reference shape — find the{" "}
-              <strong className="text-foreground">
-                {currentRound.targetRotation}°
-              </strong>{" "}
-              rotation
+              {formatGameUi(ui.spatial.referenceHint, {
+                deg: currentRound.targetRotation,
+              })}
             </p>
             <div className="mt-4 flex justify-center">
               <SpatialGrid
@@ -349,10 +352,10 @@ export function SpatialRotationPlayer({
                 onClick={() => handleAnswer(i)}
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-xl border-2 bg-card p-4 transition-all",
-                  "hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "hover:border-indigo-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   feedback &&
                     i === currentRound.correctIndex &&
-                    "border-primary ring-2 ring-primary/30",
+                    "border-indigo-600 ring-2 ring-indigo-500/30",
                   feedback &&
                     i !== currentRound.correctIndex &&
                     phase === "feedback" &&
@@ -372,8 +375,10 @@ export function SpatialRotationPlayer({
               )}
             >
               {feedback === "correct"
-                ? "Correct!"
-                : `Wrong — look for the ${currentRound.targetRotation}° rotation`}
+                ? ui.spatial.correct
+                : formatGameUi(ui.spatial.wrongRotation, {
+                    deg: currentRound.targetRotation,
+                  })}
             </p>
           )}
         </div>
@@ -382,7 +387,7 @@ export function SpatialRotationPlayer({
       {pending && (
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Saving…
+          {ui.spatial.saving}
         </p>
       )}
     </div>

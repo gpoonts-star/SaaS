@@ -12,7 +12,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Brain, Gamepad2, Grid3x3, ArrowRight } from "lucide-react";
+import { ArrowRight, Gamepad2 } from "lucide-react";
+import { getServerLocale } from "@/lib/i18n/server-locale";
+import { themeFromIconKey } from "@/lib/games/game-theme";
+import { cn } from "@/lib/utils";
 
 export default async function GamesHubPage() {
   const supabase = await createClient();
@@ -34,67 +37,71 @@ export default async function GamesHubPage() {
 
   const stats = statsResult.success ? statsResult.data : null;
   const games = gamesResult.success ? gamesResult.data : [];
+  const { messages: t, isRtl } = await getServerLocale();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="mx-auto max-w-6xl space-y-8" dir={isRtl ? "rtl" : undefined}>
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           <Gamepad2 className="h-7 w-7 text-primary" />
-          Mind Games
+          {t.games.title}
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          Solo training games — play at your own pace, earn XP, and level up.
-          Live quiz battles are separate and coming soon.
-        </p>
+        <p className="mt-1 text-muted-foreground">{t.games.subtitle}</p>
       </div>
 
       {stats && <PlayerXpBar stats={stats} />}
 
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Available games</h2>
+        <h2 className="text-lg font-semibold">{t.games.availableGames}</h2>
         {!gamesResult.success && (
           <p className="text-sm text-destructive">{gamesResult.error}</p>
         )}
-        <div className="grid gap-4">
-          {games.map((game) => (
-            <Link key={game.id} href={`/dashboard/games/${game.slug}`}>
-              <Card className="group transition-all hover:border-primary/40 hover:shadow-md">
-                <CardHeader className="flex flex-row items-start gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-                    {game.icon_key === "stroop" ? (
-                      <Brain className="h-7 w-7" />
-                    ) : game.icon_key === "spatial" ? (
-                      <Grid3x3 className="h-7 w-7" />
-                    ) : (
-                      <Gamepad2 className="h-7 w-7" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="group-hover:text-primary">
-                        {game.title}
-                      </CardTitle>
-                      <Badge variant="secondary">Solo</Badge>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {games.map((game) => {
+            const theme = themeFromIconKey(game.icon_key);
+            const Icon = theme.Icon;
+            return (
+              <Link key={game.id} href={`/dashboard/games/${game.slug}`}>
+                <Card className="group flex h-full flex-col transition-all hover:border-primary/40 hover:shadow-md">
+                  <CardHeader className="flex flex-1 flex-col gap-3 pb-2">
+                    <div
+                      className={cn(
+                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl",
+                        theme.iconBox
+                      )}
+                    >
+                      <Icon className="h-6 w-6" />
                     </div>
-                    <CardDescription className="mt-1 line-clamp-2">
-                      {game.description}
-                    </CardDescription>
-                  </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <p className="text-xs text-muted-foreground">
-                    Progress saved to your account · Earn XP per level
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-base group-hover:text-primary">
+                          {game.title}
+                        </CardTitle>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {t.games.solo}
+                        </Badge>
+                      </div>
+                      <CardDescription className="mt-1.5 line-clamp-3 text-xs">
+                        {game.description}
+                      </CardDescription>
+                    </div>
+                    <ArrowRight
+                      className={cn(
+                        "h-4 w-4 text-muted-foreground transition-transform group-hover:text-primary",
+                        isRtl ? "rotate-180 group-hover:-translate-x-0.5" : "group-hover:translate-x-0.5"
+                      )}
+                    />
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <p className="text-[11px] text-muted-foreground">{t.games.progressHint}</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
         {games.length === 0 && gamesResult.success && (
-          <p className="text-sm text-muted-foreground">
-            No games loaded. Run migrations 010–011 in Supabase.
-          </p>
+          <p className="text-sm text-muted-foreground">{t.games.noGames}</p>
         )}
       </div>
     </div>

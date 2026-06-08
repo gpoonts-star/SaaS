@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
+import { normalizeLocale, SUPPORTED_LOCALES, type AppLocale } from "@/lib/i18n/locale";
 import type { Profile } from "@/lib/types";
 
 export type ProfileActionResult =
@@ -12,6 +13,7 @@ export type ProfileActionResult =
 export type MyProfileUpdate = {
   full_name: string;
   avatar_url?: string | null;
+  preferred_locale?: AppLocale;
 };
 
 /** Any role: update own display name and avatar (RLS + DB trigger lock role/tenant/email). */
@@ -39,11 +41,16 @@ export async function updateMyProfile(
     };
   }
 
+  const locale = input.preferred_locale
+    ? normalizeLocale(input.preferred_locale)
+    : normalizeLocale(current.preferred_locale);
+
   const { data, error } = await supabase
     .from("profiles")
     .update({
       full_name: input.full_name.trim(),
       avatar_url: input.avatar_url ?? current.avatar_url,
+      preferred_locale: locale,
     })
     .eq("id", user.id)
     .select("*")

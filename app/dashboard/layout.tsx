@@ -6,6 +6,10 @@ import { getProfile } from "@/lib/get-profile";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { getMyTenant } from "@/app/actions/tenants";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
+import { normalizeLocale } from "@/lib/i18n/locale";
+import { getPlatformMessages } from "@/lib/i18n/platform-messages";
+import { AppAssistant } from "@/components/dashboard/app-assistant";
 
 export default async function DashboardLayout({
   children,
@@ -28,8 +32,6 @@ export default async function DashboardLayout({
     redirect("/auth?error=profile");
   }
   const effectiveRole = await getEffectiveRole(typedProfile);
-  const cookieStore = await cookies();
-  const isMockActive = Boolean(cookieStore.get("mock_role")?.value);
 
   const userName = typedProfile.full_name;
 
@@ -41,8 +43,17 @@ export default async function DashboardLayout({
     }
   }
 
+  const locale = normalizeLocale(typedProfile.preferred_locale);
+  const messages = getPlatformMessages(locale);
+  const isRtl = locale === "ar";
+
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <LocaleProvider locale={locale} messages={messages}>
+      <div
+        className="flex h-screen overflow-hidden bg-background"
+        dir={isRtl ? "rtl" : "ltr"}
+        lang={locale}
+      >
       <DashboardSidebar
         role={effectiveRole}
         userName={userName}
@@ -53,10 +64,11 @@ export default async function DashboardLayout({
           userName={userName}
           email={user.email ?? ""}
           effectiveRole={effectiveRole}
-          isMockActive={isMockActive}
         />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">{children}</main>
+        <AppAssistant locale={locale} />
       </div>
     </div>
+    </LocaleProvider>
   );
 }

@@ -3,7 +3,8 @@
 import { useTransition } from "react";
 import { setMockRole } from "@/app/actions/auth";
 import type { UserRole } from "@/lib/types";
-import { ALL_ROLES, ROLE_LABELS } from "@/lib/roles";
+import { ALL_ROLES } from "@/lib/roles";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ type RoleSwitcherProps = {
 
 export function RoleSwitcher({ currentRole, isMockActive }: RoleSwitcherProps) {
   const [pending, startTransition] = useTransition();
+  const t = usePlatformMessages();
 
   function switchRole(role: UserRole) {
     startTransition(async () => {
@@ -39,8 +41,8 @@ export function RoleSwitcher({ currentRole, isMockActive }: RoleSwitcherProps) {
           disabled={pending}
         >
           <Eye className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Preview:</span>
-          {ROLE_LABELS[currentRole]}
+          <span className="hidden sm:inline">{t.roleSwitcher.preview}:</span>
+          {t.roleLabels[currentRole]}
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
@@ -55,7 +57,7 @@ export function RoleSwitcher({ currentRole, isMockActive }: RoleSwitcherProps) {
             onClick={() => switchRole(role)}
             className={currentRole === role ? "bg-accent" : ""}
           >
-            {ROLE_LABELS[role]}
+            {t.roleLabels[role]}
           </DropdownMenuItem>
         ))}
         {isMockActive && (

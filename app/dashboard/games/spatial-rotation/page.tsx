@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
@@ -8,9 +7,10 @@ import {
   type SpatialLevelView,
 } from "@/app/actions/games";
 import { GameLevelList } from "@/components/games/game-level-list";
+import { GamePageHeader } from "@/components/games/game-page-header";
 import { PlayerXpBar } from "@/components/games/player-xp-bar";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Grid3x3 } from "lucide-react";
+import { getServerLocale } from "@/lib/i18n/server-locale";
+import { formatGameUi, getGameUiMessages } from "@/lib/i18n/game-ui-messages";
 
 export default async function SpatialRotationLevelsPage() {
   const supabase = await createClient();
@@ -25,10 +25,12 @@ export default async function SpatialRotationLevelsPage() {
     redirect("/dashboard");
   }
 
-  const [statsResult, levelsResult] = await Promise.all([
+  const [{ locale, isRtl }, statsResult, levelsResult] = await Promise.all([
+    getServerLocale(),
     getPlayerStats(),
     getSpatialRotationLevels(),
   ]);
+  const ui = getGameUiMessages(locale);
 
   const stats = statsResult.success ? statsResult.data : null;
   if (!levelsResult.success) {
@@ -43,42 +45,32 @@ export default async function SpatialRotationLevelsPage() {
   const completedCount = levels.filter((l) => l.completed).length;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <Button variant="ghost" size="sm" className="gap-2" asChild>
-        <Link href="/dashboard/games">
-          <ArrowLeft className="h-4 w-4" />
-          Mind Games
-        </Link>
-      </Button>
-
-      <div className="flex items-start gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow">
-          <Grid3x3 className="h-7 w-7" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Spatial Rotation Grid
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Mental rotation training — {completedCount}/{levels.length} levels
-            cleared.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-8" dir={isRtl ? "rtl" : undefined}>
+      <GamePageHeader
+        backHref="/dashboard/games"
+        backLabel={ui.common.mindGames}
+        title={ui.spatial.title}
+        subtitle={`${ui.spatial.subtitle} — ${completedCount}/${levels.length} ${ui.common.levelsCleared}.`}
+        iconKey="spatial"
+        isRtl={isRtl}
+      />
 
       {stats && <PlayerXpBar stats={stats} compact />}
 
       <GameLevelList
-        title="Level path"
-        description={`Complete a level with 60%+ accuracy to unlock the next. Player level ${playerLevel} required for advanced stages.`}
-        levels={levels.map((level) => levelToListItem(level))}
+        iconKey="spatial"
+        labels={ui.common}
+        isRtl={isRtl}
+        title={ui.common.levelPath}
+        description={formatGameUi(ui.common.levelPathDesc, { level: playerLevel })}
+        levels={levels.map((level) => levelToListItem(level, ui))}
         playPathPrefix="/dashboard/games/spatial-rotation/play"
       />
     </div>
   );
 }
 
-function levelToListItem(level: SpatialLevelView) {
+function levelToListItem(level: SpatialLevelView, ui: ReturnType<typeof getGameUiMessages>) {
   return {
     id: level.id,
     sort_order: level.sort_order,
@@ -91,9 +83,9 @@ function levelToListItem(level: SpatialLevelView) {
     best_accuracy_pct: level.best_accuracy_pct,
     meta: (
       <>
-        <span>{level.config.rounds} rounds</span>
+        <span>{formatGameUi(ui.spatial.rounds, { n: level.config.rounds })}</span>
         <span>·</span>
-        <span>{level.config.gridSize}×{level.config.gridSize} grid</span>
+        <span>{formatGameUi(ui.spatial.gridSize, { n: level.config.gridSize })}</span>
       </>
     ),
   };

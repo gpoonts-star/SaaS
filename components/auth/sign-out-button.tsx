@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 
 export function SignOutButton() {
   const [loading, setLoading] = useState(false);
+  const { signOut } = usePlatformMessages();
 
   async function handleSignOut() {
     setLoading(true);
@@ -20,7 +22,7 @@ export function SignOutButton() {
       variant="ghost"
       size="icon"
       type="button"
-      title="Sign out"
+      title={signOut}
       disabled={loading}
       onClick={handleSignOut}
     >
