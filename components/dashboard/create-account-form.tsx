@@ -5,8 +5,8 @@ import { createManagedAccount } from "@/app/actions/users";
 import { listTenants } from "@/app/actions/users";
 import type { CreateUserRole } from "@/lib/permissions";
 import type { Profile } from "@/lib/types";
-import { ROLE_LABELS } from "@/lib/roles";
 import { allowedCreateRoles, canPickTenant } from "@/lib/permissions";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,9 +32,17 @@ export function CreateAccountForm({
   actor,
   defaultRole,
   lockRole = false,
-  title = "Create account",
-  description = "Provision login credentials and assign a school (tenant). Students cannot self-register.",
+  title,
+  description,
 }: CreateAccountFormProps) {
+  const m = usePlatformMessages();
+  const f = m.admin.forms;
+  const t = usePlatformMessages().admin.teachers;
+  const formTitle = title ?? (lockRole && defaultRole === "teacher" ? t.addTitle : f.createAccount);
+  const formDesc =
+    description ??
+    (lockRole && defaultRole === "teacher" ? t.addDesc : f.createAccountDesc);
+
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -83,9 +91,7 @@ export function CreateAccountForm({
         return;
       }
 
-      setSuccess(
-        `Enrollment saved for ${fullName}. They will get a Supabase login on first sign-in with the email and password you set.`
-      );
+      setSuccess(f.enrollmentSuccess.replace("{name}", fullName));
       setEmail("");
       setPassword("");
       setFullName("");
@@ -99,15 +105,15 @@ export function CreateAccountForm({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <UserPlus className="h-5 w-5 text-primary" />
-          {title}
+          {formTitle}
         </CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardDescription>{formDesc}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="create-full-name">Full name</Label>
+              <Label htmlFor="create-full-name">{f.fullName}</Label>
               <Input
                 id="create-full-name"
                 value={fullName}
@@ -116,7 +122,7 @@ export function CreateAccountForm({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="create-email">Email</Label>
+              <Label htmlFor="create-email">{f.email}</Label>
               <Input
                 id="create-email"
                 type="email"
@@ -126,7 +132,7 @@ export function CreateAccountForm({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="create-password">Temporary password</Label>
+              <Label htmlFor="create-password">{f.tempPassword}</Label>
               <Input
                 id="create-password"
                 type="password"
@@ -138,7 +144,7 @@ export function CreateAccountForm({
             </div>
             {!lockRole && (
               <div className="space-y-2">
-                <Label htmlFor="create-role">Role</Label>
+                <Label htmlFor="create-role">{f.role}</Label>
                 <select
                   id="create-role"
                   value={role}
@@ -147,7 +153,7 @@ export function CreateAccountForm({
                 >
                   {roles.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {m.roleLabels[r]}
                     </option>
                   ))}
                 </select>
@@ -155,9 +161,9 @@ export function CreateAccountForm({
             )}
             {showTenantPicker && (
               <div className="space-y-2">
-                <Label htmlFor="create-tenant">School (tenant)</Label>
+                <Label htmlFor="create-tenant">{f.schoolTenant}</Label>
                 {tenantsLoading ? (
-                  <InlineLoading label="Loading schools…" className="py-2" />
+                  <InlineLoading label={f.loadingSchools} className="py-2" />
                 ) : (
                   <select
                     id="create-tenant"
@@ -166,9 +172,9 @@ export function CreateAccountForm({
                     required
                     className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    {tenants.map((tenant) => (
+                      <option key={tenant.id} value={tenant.id}>
+                        {tenant.name}
                       </option>
                     ))}
                   </select>
@@ -177,14 +183,14 @@ export function CreateAccountForm({
             )}
           </div>
           <Button type="submit" disabled={pending || tenantsLoading}>
-            {pending ? <Loader2 className="animate-spin" /> : "Create account"}
+            {pending ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              f.createAccountBtn
+            )}
           </Button>
-          {error && (
-            <p className="text-sm text-destructive">{error}</p>
-          )}
-          {success && (
-            <p className="text-sm text-muted-foreground">{success}</p>
-          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          {success && <p className="text-sm text-muted-foreground">{success}</p>}
         </form>
       </CardContent>
     </Card>

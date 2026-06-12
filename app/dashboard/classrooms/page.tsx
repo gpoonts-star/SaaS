@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
 import { listClasses } from "@/app/actions/classes";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 import {
   Card,
   CardContent,
@@ -32,14 +33,17 @@ export default async function ClassroomsPage() {
     redirect("/dashboard");
   }
 
+  const { messages: m } = await getServerLocale();
+  const c = m.admin.classrooms;
+  const cls = m.admin.classes;
+  const hub = m.teacherHub;
+
   const classesResult = await listClasses();
   const classes = classesResult.success ? classesResult.data : [];
 
-  const title = actor.role === "teacher" ? "My classrooms" : "My classes";
+  const title = actor.role === "teacher" ? c.titleTeacher : c.titleStudent;
   const description =
-    actor.role === "teacher"
-      ? "Classes assigned to you by your school director."
-      : "Classes you are enrolled in.";
+    actor.role === "teacher" ? c.descTeacher : c.descStudent;
 
   return (
     <div className="space-y-8">
@@ -52,9 +56,9 @@ export default async function ClassroomsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
-            {classes.length} class{classes.length === 1 ? "" : "es"}
+            {cls.classCount.replace("{count}", String(classes.length))}
           </CardTitle>
-          <CardDescription>Click to view roster</CardDescription>
+          <CardDescription>{cls.clickRoster}</CardDescription>
         </CardHeader>
         <CardContent>
           {!classesResult.success && (
@@ -63,32 +67,35 @@ export default async function ClassroomsPage() {
           {classes.length === 0 && classesResult.success ? (
             <p className="text-sm text-muted-foreground">
               {actor.role === "teacher"
-                ? "No classes assigned yet. Ask your school director to assign you."
-                : "You are not enrolled in any class yet."}
+                ? cls.noClassesTeacher
+                : cls.noClassesStudent}
             </p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {classes.map((c) => (
+              {classes.map((klass) => (
                 <div
-                  key={c.id}
+                  key={klass.id}
                   className="rounded-lg border bg-card p-4 transition-colors hover:border-primary/30"
                 >
-                  <h3 className="font-semibold">{c.name}</h3>
-                  {c.description && (
+                  <h3 className="font-semibold">{klass.name}</h3>
+                  {klass.description && (
                     <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
-                      {c.description}
+                      {klass.description}
                     </p>
                   )}
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {c.student_count} student{c.student_count === 1 ? "" : "s"}
+                    {klass.student_count}{" "}
+                    {klass.student_count === 1 ? hub.student : hub.students}
                   </p>
                   {actor.role === "teacher" && (
                     <p className="text-xs text-muted-foreground">
-                      You are the assigned teacher
+                      {cls.assignedTeacher}
                     </p>
                   )}
                   <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-                    <Link href={`/dashboard/classes/${c.id}`}>View roster</Link>
+                    <Link href={`/dashboard/classes/${klass.id}`}>
+                      {cls.viewRoster}
+                    </Link>
                   </Button>
                 </div>
               ))}

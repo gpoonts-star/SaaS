@@ -1,5 +1,5 @@
-import { PageLoading } from "@/components/ui/page-loading";
+import { LocalizedPageLoading } from "@/components/i18n/localized-page-loading";
 
 export default function LiveQuizSessionLoading() {
-  return <PageLoading label="Opening quiz room…" />;
+  return <LocalizedPageLoading kind="liveQuiz" />;
 }

@@ -12,6 +12,7 @@ import {
   submitOfflineQuizAnswer,
   type LiveQuizRoomState,
 } from "@/app/actions/live-quiz";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { PageLoading } from "@/components/ui/page-loading";
 import { QuizQuestionCard } from "@/components/live-quiz/quiz-question-card";
 import { Badge } from "@/components/ui/badge";
@@ -36,12 +37,24 @@ import {
   Clipboard,
   Check,
 } from "lucide-react";
+import type { PlatformMessages } from "@/lib/i18n/platform-messages";
+import type { LiveQuizSessionStatus } from "@/lib/quiz/types";
+
+function statusLabel(
+  t: PlatformMessages["liveQuiz"],
+  status: LiveQuizSessionStatus
+) {
+  if (status === "lobby") return t.statusLobby;
+  if (status === "live") return t.statusLive;
+  return t.statusEnded;
+}
 
 type LiveQuizRoomProps = {
   sessionId: string;
 };
 
 export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
+  const t = usePlatformMessages().liveQuiz;
   const [room, setRoom] = useState<LiveQuizRoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -126,7 +139,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
         </p>
       );
     }
-    return <PageLoading label="Initializing live quiz room…" />;
+    return <PageLoading label={t.initializingRoom} />;
   }
 
   // Helper actions (guaranteed narrowed types here)
@@ -150,7 +163,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
   const myParticipantDetails = room.myParticipant 
     ? room.participants.find((p) => p.id === room.myParticipant?.id) 
     : null;
-  const studentName = myParticipantDetails?.fullName ?? "Student";
+  const studentName = myParticipantDetails?.fullName ?? t.defaultStudentName;
 
   // Calculate live response percentage
   const answeredPct = room.participants.length > 0 
@@ -192,7 +205,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
         return;
       }
       setShowResult(true);
-      setFeedback(res.data.correct ? "Correct!" : "Incorrect.");
+      setFeedback(res.data.correct ? t.correct : t.incorrect);
       await refresh();
     });
   }
@@ -204,18 +217,19 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
         <Button variant="ghost" size="sm" className="gap-2 font-medium hover:bg-accent/40" asChild>
           <Link href="/dashboard/live-quiz">
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-            Back to Hub
+            {t.backToHub}
           </Link>
         </Button>
 
         <div className="flex items-center gap-3">
-          {/* Join Code Display */}
           <button
             onClick={handleCopy}
-            title="Click to copy join code"
+            title={t.copyCodeTitle}
             className="group flex items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 py-1.5 text-xs font-semibold font-mono tracking-wider text-foreground hover:bg-muted/70 hover:border-primary/30 transition-all duration-200"
           >
-            <span className="text-[10px] uppercase font-bold text-muted-foreground mr-0.5">Code</span>
+            <span className="text-[10px] uppercase font-bold text-muted-foreground mr-0.5">
+              {t.codeLabel}
+            </span>
             <span>{session.joinCode}</span>
             {copied ? (
               <Check className="h-3 w-3 text-emerald-500 ml-1" />
@@ -248,7 +262,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                 session.status === "ended" && "text-muted-foreground"
               )}
             >
-              {session.status}
+              {statusLabel(t, session.status)}
             </span>
           </div>
         </div>
@@ -267,7 +281,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
           {session.allowOffline && (
             <>
               <span className="text-border">•</span>
-              <span className="text-primary/80 font-medium">Offline practice enabled</span>
+              <span className="text-primary/80 font-medium">{t.offlineEnabled}</span>
             </>
           )}
         </div>
@@ -295,18 +309,23 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
           <CardTitle className="flex items-center justify-between text-sm font-semibold text-foreground/90">
             <span className="flex items-center gap-2">
               <Users className="h-4 w-4 text-muted-foreground" />
-              <span>Participants ({room.participants.length})</span>
+              <span>
+                {t.participants.replace("{count}", String(room.participants.length))}
+              </span>
             </span>
             {session.status === "live" && (
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                {answeredCount} of {room.participants.length} answered ({answeredPct}%)
+                {t.answeredOf
+                  .replace("{answered}", String(answeredCount))
+                  .replace("{total}", String(room.participants.length))
+                  .replace("{pct}", String(answeredPct))}
               </span>
             )}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {room.participants.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-1">No students have joined yet.</p>
+            <p className="text-xs text-muted-foreground py-1">{t.noParticipants}</p>
           ) : (
             <div className="flex flex-wrap gap-2.5">
               {room.participants.map((p) => {
@@ -349,7 +368,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
           disabled={pending}
           onClick={handleJoin}
         >
-          Join Live Quiz Room
+          {t.joinRoom}
         </Button>
       )}
 
@@ -358,9 +377,9 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
         <Card className="relative overflow-hidden border-primary/20 bg-primary/5 shadow-md shadow-primary/5">
           <div className="absolute -right-20 -top-20 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <CardHeader>
-            <CardTitle className="text-lg font-bold tracking-tight">Waiting Lobby</CardTitle>
+            <CardTitle className="text-lg font-bold tracking-tight">{t.waitingLobby}</CardTitle>
             <CardDescription className="text-sm text-muted-foreground leading-relaxed">
-              Students enrolled in <strong className="text-foreground">{session.className}</strong> can join this session from their dashboard. When everyone is here, click the button below to start the synchronous live session.
+              {t.waitingLobbyDesc.replace("{className}", session.className)}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-2">
@@ -377,7 +396,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
               }
             >
               <Play className="h-4.5 w-4.5 fill-current" />
-              Start Quiz For Everyone
+              {t.startForEveryone}
             </Button>
           </CardContent>
         </Card>
@@ -388,14 +407,16 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
         <Card className="border-border/50 shadow-md">
           <CardHeader className="pb-4">
             <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base font-bold text-foreground">
-              <span>Host Controller Mode</span>
+              <span>{t.hostController}</span>
               <div className="flex gap-2">
                 <Badge variant="secondary" className="text-xs font-semibold px-2.5 py-1">
-                  Question {liveIdx + 1} of {topic.questions.length}
+                  {t.questionOf
+                    .replace("{current}", String(liveIdx + 1))
+                    .replace("{total}", String(topic.questions.length))}
                 </Badge>
                 {secondsLeft != null && (
                   <Badge className="text-xs font-semibold px-2.5 py-1" variant={secondsLeft <= 5 ? "destructive" : "default"}>
-                    {secondsLeft}s left
+                    {t.secondsLeft.replace("{seconds}", String(secondsLeft))}
                   </Badge>
                 )}
               </div>
@@ -424,7 +445,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                 }
               >
                 <SkipForward className="h-4 w-4" />
-                Next Question / End
+                {t.nextQuestion}
               </Button>
               <Button
                 variant="outline"
@@ -439,7 +460,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                 }
               >
                 <Square className="h-4 w-4" />
-                End Now
+                {t.endNow}
               </Button>
             </div>
           </CardContent>
@@ -457,14 +478,14 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
               </div>
             </div>
             <div className="max-w-md mx-auto space-y-2">
-              <p className="text-xl font-bold tracking-tight">You're in the room!</p>
+              <p className="text-xl font-bold tracking-tight">{t.inRoomTitle}</p>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Welcome, <span className="font-semibold text-foreground">{studentName}</span>. Please wait comfortably. The session will start automatically when the teacher begins.
+                {t.inRoomDesc.replace("{name}", studentName)}
               </p>
             </div>
             <div className="inline-flex items-center gap-2 rounded-full bg-muted/60 px-4 py-1.5 text-xs text-muted-foreground font-semibold">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              <span>Waiting for teacher to start…</span>
+              <span>{t.waitingTeacher}</span>
             </div>
           </CardContent>
         </Card>
@@ -491,7 +512,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
             <CardHeader className="pb-4 pt-6">
               <CardTitle className="flex items-center justify-between text-base font-bold">
                 <span className="flex items-center gap-1.5">
-                  <span>{isOfflinePlay ? "Offline Practice Mode" : "Live Challenge"}</span>
+                  <span>{isOfflinePlay ? t.offlinePracticeMode : t.liveChallenge}</span>
                   {isOfflinePlay && <Sparkles className="h-4 w-4 text-primary" />}
                 </span>
                 {!isOfflinePlay && secondsLeft != null && (
@@ -499,7 +520,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                     className="font-bold px-2.5 py-1 text-xs"
                     variant={secondsLeft <= 5 ? "destructive" : "outline"}
                   >
-                    {secondsLeft}s left
+                    {t.secondsLeft.replace("{seconds}", String(secondsLeft))}
                   </Badge>
                 )}
               </CardTitle>
@@ -507,12 +528,17 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                 <div
                   className={cn(
                     "mt-2 rounded-xl border px-3 py-2 text-xs font-semibold tracking-wide inline-flex items-center gap-1.5",
-                    feedback === "Correct!" 
-                      ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400" 
+                    feedback === t.correct
+                      ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
                       : "border-destructive/20 bg-destructive/5 text-destructive"
                   )}
                 >
-                  <span className={cn("h-1.5 w-1.5 rounded-full", feedback === "Correct!" ? "bg-emerald-500" : "bg-destructive")} />
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      feedback === t.correct ? "bg-emerald-500" : "bg-destructive"
+                    )}
+                  />
                   {feedback}
                 </div>
               )}
@@ -534,7 +560,7 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
                   disabled={selectedIndex == null || pending}
                   onClick={handleSubmit}
                 >
-                  Submit Answer
+                  {t.submitAnswer}
                 </Button>
               )}
             </CardContent>
@@ -545,23 +571,25 @@ export function LiveQuizRoom({ sessionId }: LiveQuizRoomProps) {
       {session.status === "ended" && (
         <Card className="border-border/50 shadow-md">
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg font-bold text-foreground">Session Ended</CardTitle>
+            <CardTitle className="text-lg font-bold text-foreground">{t.sessionEnded}</CardTitle>
             <CardDescription className="text-sm text-muted-foreground leading-relaxed">
-              {session.allowOffline
-                ? "You can continue practicing remaining questions offline at your own comfort."
-                : "The live session has been closed by the teacher."}
+              {session.allowOffline ? t.sessionEndedOffline : t.sessionEndedClosed}
             </CardDescription>
           </CardHeader>
           {room.myParticipant && (
             <CardContent className="pt-2 border-t border-border/40 mt-3 flex items-center justify-between text-sm font-semibold">
-              <span className="text-muted-foreground">My final results:</span>
+              <span className="text-muted-foreground">{t.myFinalResults}</span>
               <div className="flex gap-3">
                 <Badge variant="secondary" className="px-2.5 py-1">
-                  Live: {room.myParticipant.score} / {topic.questions.length}
+                  {t.liveScore
+                    .replace("{score}", String(room.myParticipant.score))
+                    .replace("{total}", String(topic.questions.length))}
                 </Badge>
                 {room.myParticipant.offlineScore > 0 && (
                   <Badge variant="outline" className="px-2.5 py-1 text-primary border-primary/20 bg-primary/5">
-                    Offline: {room.myParticipant.offlineScore} / {topic.questions.length}
+                    {t.offlineScore
+                      .replace("{score}", String(room.myParticipant.offlineScore))
+                      .replace("{total}", String(topic.questions.length))}
                   </Badge>
                 )}
               </div>

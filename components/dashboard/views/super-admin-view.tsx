@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getPlatformStats, listPartnerSchools } from "@/app/actions/tenants";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 import {
   Card,
   CardContent,
@@ -9,9 +10,14 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Building2, BookOpen, Users, ArrowRight } from "lucide-react";
+import { Building2, BookOpen, Users, ArrowRight, BarChart3 } from "lucide-react";
 
 export async function SuperAdminView() {
+  const { messages: m } = await getServerLocale();
+  const s = m.superAdmin;
+  const tbl = m.admin.table;
+  const st = m.admin.status;
+
   const [statsResult, schoolsResult] = await Promise.all([
     getPlatformStats(),
     listPartnerSchools(),
@@ -24,28 +30,28 @@ export async function SuperAdminView() {
 
   const statCards = [
     {
-      label: "Partner Schools",
+      label: s.statSchools,
       value: String(stats.schools),
       icon: Building2,
-      change: "On platform",
+      change: s.statSchoolsChange,
     },
     {
-      label: "Total Students",
+      label: s.statStudents,
       value: stats.students.toLocaleString(),
       icon: Users,
-      change: "Active accounts",
+      change: s.statStudentsChange,
     },
     {
-      label: "Teachers",
+      label: s.statTeachers,
       value: stats.teachers.toLocaleString(),
       icon: Users,
-      change: "Across all schools",
+      change: s.statTeachersChange,
     },
     {
-      label: "Classes",
+      label: s.statClasses,
       value: stats.classes.toLocaleString(),
       icon: BookOpen,
-      change: "Platform-wide",
+      change: s.statClassesChange,
     },
   ];
 
@@ -53,14 +59,20 @@ export async function SuperAdminView() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Enterprise Overview</h1>
-          <p className="text-muted-foreground">
-            Manage partner schools and monitor platform-wide activity.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{s.title}</h1>
+          <p className="text-muted-foreground">{s.subtitle}</p>
         </div>
-        <Button asChild>
-          <Link href="/dashboard/schools">Partner Schools</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/analytics" className="gap-2">
+              <BarChart3 className="h-4 w-4" />
+              {s.platformAnalytics}
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/dashboard/schools">{s.partnerSchools}</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -83,14 +95,12 @@ export async function SuperAdminView() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Registered Partner Schools</CardTitle>
-            <CardDescription>
-              Schools onboarded to LearnSphere
-            </CardDescription>
+            <CardTitle>{s.partnerSchoolsCard}</CardTitle>
+            <CardDescription>{s.partnerSchoolsDesc}</CardDescription>
           </div>
           <Button variant="outline" size="sm" asChild>
             <Link href="/dashboard/schools" className="gap-1">
-              View all <ArrowRight className="h-3.5 w-3.5" />
+              {s.viewAll} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
         </CardHeader>
@@ -100,9 +110,9 @@ export async function SuperAdminView() {
           )}
           {schools.length === 0 && schoolsResult.success ? (
             <p className="text-sm text-muted-foreground">
-              No partner schools yet.{" "}
+              {s.noSchools}{" "}
               <Link href="/dashboard/schools/new" className="text-primary underline">
-                Add the first school
+                {s.addFirstSchool}
               </Link>
             </p>
           ) : (
@@ -110,11 +120,11 @@ export async function SuperAdminView() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">School</th>
-                    <th className="px-4 py-3 font-medium">Region</th>
-                    <th className="px-4 py-3 font-medium">Students</th>
-                    <th className="px-4 py-3 font-medium">Classes</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">{tbl.school}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.region}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.students}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.classes}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.status}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -135,7 +145,7 @@ export async function SuperAdminView() {
                       <td className="px-4 py-3">{school.classes}</td>
                       <td className="px-4 py-3">
                         <Badge className="bg-primary/15 text-primary hover:bg-primary/15">
-                          active
+                          {st.active}
                         </Badge>
                       </td>
                     </tr>

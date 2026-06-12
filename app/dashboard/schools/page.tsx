@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
 import { listPartnerSchools } from "@/app/actions/tenants";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,6 +35,10 @@ export default async function PartnerSchoolsPage() {
     redirect("/dashboard");
   }
 
+  const { messages: m } = await getServerLocale();
+  const s = m.admin.schools;
+  const st = m.admin.status;
+
   const schoolsResult = await listPartnerSchools();
   const schools = schoolsResult.success ? schoolsResult.data : [];
 
@@ -41,16 +46,13 @@ export default async function PartnerSchoolsPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Partner Schools</h1>
-          <p className="text-muted-foreground">
-            All schools onboarded to LearnSphere. View stats, edit profiles, and
-            drill into classes and users per school.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{s.pageTitle}</h1>
+          <p className="text-muted-foreground">{s.pageDesc}</p>
         </div>
         <Button asChild className="gap-2">
           <Link href="/dashboard/schools/new">
             <Plus className="h-4 w-4" />
-            Add school
+            {s.addSchool}
           </Link>
         </Button>
       </div>
@@ -59,20 +61,16 @@ export default async function PartnerSchoolsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
-            {schools.length} partner school{schools.length === 1 ? "" : "s"}
+            {s.cardTitle.replace("{count}", String(schools.length))}
           </CardTitle>
-          <CardDescription>
-            Click a school to view details and manage its profile
-          </CardDescription>
+          <CardDescription>{s.cardDesc}</CardDescription>
         </CardHeader>
         <CardContent>
           {!schoolsResult.success && (
             <p className="text-sm text-destructive">{schoolsResult.error}</p>
           )}
           {schools.length === 0 && schoolsResult.success ? (
-            <p className="text-sm text-muted-foreground">
-              No partner schools yet. Add your first school to get started.
-            </p>
+            <p className="text-sm text-muted-foreground">{s.noSchools}</p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {schools.map((school) => (
@@ -96,28 +94,28 @@ export default async function PartnerSchoolsPage() {
                       variant="secondary"
                       className="bg-primary/10 text-primary hover:bg-primary/10"
                     >
-                      Active
+                      {st.active}
                     </Badge>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <GraduationCap className="h-3.5 w-3.5" />
-                      {school.students} students
+                      {school.students} {s.students.toLowerCase()}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <UserCog className="h-3.5 w-3.5" />
-                      {school.teachers} teachers
+                      {school.teachers} {s.teachers.toLowerCase()}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <BookOpen className="h-3.5 w-3.5" />
-                      {school.classes} classes
+                      {school.classes} {s.classes.toLowerCase()}
                     </span>
                     <span>
-                      {school.pending_students} pending
+                      {school.pending_students} {s.pending}
                     </span>
                   </div>
                   <p className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                    View school <ArrowRight className="h-3.5 w-3.5" />
+                    {s.viewSchool} <ArrowRight className="h-3.5 w-3.5" />
                   </p>
                 </Link>
               ))}

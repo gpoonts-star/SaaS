@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { Separator } from "@/components/ui/separator";
 import {
   Loader2,
@@ -197,11 +198,12 @@ export function ProfileSettingsForm({
                   <p className="text-xs text-muted-foreground">{p.languageHint}</p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="profile-avatar">{p.avatarUrl}</Label>
+                  <Label>{p.avatarUrl}</Label>
+                  <AvatarUpload value={avatarUrl} onChange={setAvatarUrl} />
                   <Input
                     id="profile-avatar"
                     type="url"
-                    placeholder="https://example.com/photo.jpg"
+                    placeholder="https://…"
                     value={avatarUrl}
                     onChange={(e) => setAvatarUrl(e.target.value)}
                     className="h-10"

@@ -11,6 +11,7 @@ import {
   type LiveQuizSessionListItem,
   type QuizTopicListItem,
 } from "@/app/actions/live-quiz";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,20 +23,34 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { LiveQuizHubSkeleton } from "@/components/ui/page-loading";
+import { TeacherQuizBuilder } from "@/components/live-quiz/teacher-quiz-builder";
 import { cn } from "@/lib/utils";
-import { Bot, Calculator, Crown, Loader2, Plus, Radio } from "lucide-react";
+import type { PlatformMessages } from "@/lib/i18n/platform-messages";
+import type { LiveQuizSessionStatus } from "@/lib/quiz/types";
+import { Bot, Calculator, Crown, Loader2, PenLine, Plus, Radio } from "lucide-react";
 
-const CATEGORY_META: Record<
-  string,
-  { label: string; icon: typeof Bot; color: string }
-> = {
-  robotics: { label: "Robotics", icon: Bot, color: "text-sky-600" },
-  math: { label: "Math", icon: Calculator, color: "text-violet-600" },
-  chess: { label: "Chess", icon: Crown, color: "text-amber-700" },
-};
+function statusLabel(
+  t: PlatformMessages["liveQuiz"],
+  status: LiveQuizSessionStatus
+) {
+  if (status === "lobby") return t.statusLobby;
+  if (status === "live") return t.statusLive;
+  return t.statusEnded;
+}
+
+function categoryMeta(t: PlatformMessages["liveQuiz"], cat: string) {
+  const map: Record<string, { label: string; icon: typeof Bot; color: string }> = {
+    robotics: { label: t.categoryRobotics, icon: Bot, color: "text-sky-600" },
+    math: { label: t.categoryMath, icon: Calculator, color: "text-violet-600" },
+    chess: { label: t.categoryChess, icon: Crown, color: "text-amber-700" },
+    custom: { label: t.categoryCustom, icon: PenLine, color: "text-emerald-600" },
+  };
+  return map[cat] ?? map.custom;
+}
 
 export function TeacherLiveQuizHub() {
   const router = useRouter();
+  const t = usePlatformMessages().liveQuiz;
   const [topics, setTopics] = useState<QuizTopicListItem[]>([]);
   const [sessions, setSessions] = useState<LiveQuizSessionListItem[]>([]);
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
@@ -49,21 +64,21 @@ export function TeacherLiveQuizHub() {
   useEffect(() => {
     void (async () => {
       try {
-        const [t, s, c] = await Promise.all([
+        const [topicsRes, sessionsRes, classesRes] = await Promise.all([
           listQuizTopics(),
           listLiveQuizSessions(),
           listClasses(),
         ]);
-        if (t.success) {
-          setTopics(t.data);
-          if (t.data.length > 0) setTopicId((prev) => prev || t.data[0].id);
+        if (topicsRes.success) {
+          setTopics(topicsRes.data);
+          if (topicsRes.data.length > 0) setTopicId((prev) => prev || topicsRes.data[0].id);
         } else {
-          setError(t.error);
+          setError(topicsRes.error);
         }
-        if (s.success) setSessions(s.data);
-        if (c.success) {
-          setClasses(c.data.map((x) => ({ id: x.id, name: x.name })));
-          if (c.data[0]) setClassId((prev) => prev || c.data[0].id);
+        if (sessionsRes.success) setSessions(sessionsRes.data);
+        if (classesRes.success) {
+          setClasses(classesRes.data.map((x) => ({ id: x.id, name: x.name })));
+          if (classesRes.data[0]) setClassId((prev) => prev || classesRes.data[0].id);
         }
       } finally {
         setLoading(false);
@@ -71,9 +86,30 @@ export function TeacherLiveQuizHub() {
     })();
   }, []);
 
+  const myTopics = topics.filter((t) => t.isMine);
+
+  function handleTopicSaved(topicId: string) {
+    void listQuizTopics().then((res) => {
+      if (res.success) {
+        setTopics(res.data);
+        setTopicId(topicId);
+      }
+    });
+  }
+
+  function handleTopicDeleted(deletedId: string) {
+    setTopics((prev) => {
+      const remaining = prev.filter((x) => x.id !== deletedId);
+      setTopicId((current) =>
+        current === deletedId ? remaining[0]?.id ?? "" : current
+      );
+      return remaining;
+    });
+  }
+
   const topicsByCategory = topics.reduce<Record<string, QuizTopicListItem[]>>(
-    (acc, t) => {
-      (acc[t.category] ??= []).push(t);
+    (acc, topic) => {
+      (acc[topic.category] ??= []).push(topic);
       return acc;
     },
     {}
@@ -81,7 +117,7 @@ export function TeacherLiveQuizHub() {
 
   function handleCreate() {
     if (!classId || !topicId) {
-      setError("Select a class and a quiz topic.");
+      setError(t.selectClassTopic);
       return;
     }
     setError(null);
@@ -108,12 +144,9 @@ export function TeacherLiveQuizHub() {
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           <Radio className="h-7 w-7 text-primary" />
-          Live Quiz Room
+          {t.teacherTitle}
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          Pick a topic, create a session for your class, and run a synchronized quiz
-          with all joined students.
-        </p>
+        <p className="mt-1 text-muted-foreground">{t.teacherDesc}</p>
       </div>
 
       {error && (
@@ -122,30 +155,31 @@ export function TeacherLiveQuizHub() {
         </p>
       )}
 
+      <TeacherQuizBuilder
+        myTopics={myTopics}
+        onSaved={handleTopicSaved}
+        onDeleted={handleTopicDeleted}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5 text-primary" />
-            Create live quiz
+            {t.createTitle}
           </CardTitle>
-          <CardDescription>
-            Students enrolled in the selected class will see this quiz on their
-            dashboard.
-          </CardDescription>
+          <CardDescription>{t.createDesc}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="quiz-class">Class</Label>
+              <Label htmlFor="quiz-class">{t.classLabel}</Label>
               <select
                 id="quiz-class"
                 value={classId}
                 onChange={(e) => setClassId(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                {classes.length === 0 && (
-                  <option value="">No classes assigned</option>
-                )}
+                {classes.length === 0 && <option value="">{t.noClasses}</option>}
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -161,21 +195,19 @@ export function TeacherLiveQuizHub() {
                   onChange={(e) => setAllowOffline(e.target.checked)}
                   className="h-4 w-4 rounded border-input accent-primary"
                 />
-                Allow offline practice after live session ends
+                {t.allowOffline}
               </label>
             </div>
           </div>
 
           {topics.length === 0 && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-              No quiz topics loaded. Run migration{" "}
-              <code className="rounded bg-muted px-1">016_seed_quiz_topics.sql</code> in
-              Supabase, then refresh this page.
+              {t.noTopicsHint}
             </p>
           )}
 
           {Object.entries(topicsByCategory).map(([cat, items]) => {
-            const meta = CATEGORY_META[cat] ?? CATEGORY_META.robotics;
+            const meta = categoryMeta(t, cat);
             const Icon = meta.icon;
             return (
               <div key={cat} className="space-y-3">
@@ -201,8 +233,9 @@ export function TeacherLiveQuizHub() {
                         {topic.description}
                       </p>
                       <p className="mt-2 text-xs text-primary">
-                        {topic.questionCount} questions · {topic.questionDurationSec}s
-                        each
+                        {t.questionsEach
+                          .replace("{count}", String(topic.questionCount))
+                          .replace("{seconds}", String(topic.questionDurationSec))}
                       </p>
                     </button>
                   ))}
@@ -222,15 +255,15 @@ export function TeacherLiveQuizHub() {
             ) : (
               <Radio className="h-4 w-4" />
             )}
-            Create & open room
+            {t.createAndOpen}
           </Button>
         </CardContent>
       </Card>
 
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Your sessions</h2>
+        <h2 className="text-lg font-semibold">{t.yourSessions}</h2>
         {sessions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No live quizzes yet.</p>
+          <p className="text-sm text-muted-foreground">{t.noSessions}</p>
         ) : (
           <div className="grid gap-3">
             {sessions.map((s) => (
@@ -250,12 +283,13 @@ export function TeacherLiveQuizHub() {
                         s.status === "ended" && "bg-muted-foreground"
                       )}
                     >
-                      {s.status}
+                      {statusLabel(t, s.status)}
                     </Badge>
                   </CardHeader>
                   <CardContent className="text-xs text-muted-foreground">
-                    {s.participantCount} joined · {s.questionCount} questions
-                    {s.allowOffline && " · offline OK"}
+                    {t.sessionJoined.replace("{count}", String(s.participantCount))} ·{" "}
+                    {t.sessionQuestions.replace("{count}", String(s.questionCount))}
+                    {s.allowOffline && ` · ${t.offlineOk}`}
                   </CardContent>
                 </Card>
               </Link>

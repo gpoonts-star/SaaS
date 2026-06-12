@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
 import { normalizeLocale, type AppLocale } from "@/lib/i18n/locale";
 import type { Profile } from "@/lib/types";
 
+const LOCALE_COOKIE = "preferred_locale";
+
 export type LocaleActionResult =
-  | { success: true; locale: AppLocale; profile: Profile }
+  | { success: true; locale: AppLocale; profile?: Profile; guest?: boolean }
   | { success: false; error: string };
 
 export async function setPreferredLocale(
@@ -20,7 +23,14 @@ export async function setPreferredLocale(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { success: false, error: "Not authenticated." };
+    const cookieStore = await cookies();
+    cookieStore.set(LOCALE_COOKIE, next, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    revalidatePath("/auth");
+    return { success: true, locale: next, guest: true };
   }
 
   const current = await getProfile(user).catch(() => null);

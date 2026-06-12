@@ -1,4 +1,4 @@
-export type QuizCategory = "robotics" | "math" | "chess";
+export type QuizCategory = "robotics" | "math" | "chess" | "custom";
 
 export type QuizQuestion = {
   id: string;

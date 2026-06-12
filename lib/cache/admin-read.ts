@@ -18,6 +18,7 @@ export type QuizTopicRow = {
   category: string;
   question_count: number;
   question_duration_sec: number;
+  created_by: string | null;
 };
 
 export type GameRow = {
@@ -53,7 +54,7 @@ export async function readQuizTopicsFromDb(): Promise<QuizTopicRow[]> {
   const { data, error } = await supabase
     .from("quiz_topics")
     .select(
-      "id, slug, title, description, category, question_count, question_duration_sec"
+      "id, slug, title, description, category, question_count, question_duration_sec, created_by"
     )
     .eq("is_active", true)
     .order("category")

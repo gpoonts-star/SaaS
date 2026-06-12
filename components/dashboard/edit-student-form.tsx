@@ -7,6 +7,8 @@ import {
   deleteStudent,
   type StudentDetail,
 } from "@/app/actions/users";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
+import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +34,11 @@ export function EditStudentForm({
   tenants,
   canChangeTenant,
 }: EditStudentFormProps) {
+  const m = usePlatformMessages();
+  const f = m.admin.forms;
+  const e = m.admin.editStudent;
+  const st = m.admin.status;
+
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -70,7 +77,7 @@ export function EditStudentForm({
 
   function handleDelete() {
     const confirmed = window.confirm(
-      `Delete ${student.full_name}? This removes their login and profile permanently.`
+      f.deleteStudentConfirm.replace("{name}", student.full_name)
     );
     if (!confirmed) return;
 
@@ -90,6 +97,14 @@ export function EditStudentForm({
     });
   }
 
+  const cardDesc =
+    student.status === "pending"
+      ? e.pendingAuthHint
+      : e.joined.replace(
+          "{date}",
+          new Date(student.created_at).toLocaleDateString()
+        );
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-4">
@@ -99,10 +114,8 @@ export function EditStudentForm({
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Edit student</h1>
-          <p className="text-muted-foreground">
-            Update account details or remove this student.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{e.title}</h1>
+          <p className="text-muted-foreground">{e.subtitle}</p>
         </div>
       </div>
 
@@ -111,47 +124,45 @@ export function EditStudentForm({
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle>{student.full_name}</CardTitle>
             {student.status === "pending" && (
-              <Badge variant="outline">Awaiting first login</Badge>
+              <Badge variant="outline">{e.awaitingFirstLogin}</Badge>
             )}
           </div>
           <CardDescription>
             {student.tenant_name
-              ? `Enrolled at ${student.tenant_name}`
-              : "No school assigned"}
+              ? e.enrolledAt.replace("{school}", student.tenant_name)
+              : e.noSchool}
             {" · "}
-            {student.status === "pending"
-              ? "Auth account is created when they sign in for the first time"
-              : `Joined ${new Date(student.created_at).toLocaleDateString()}`}
+            {cardDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="edit-name">Full name</Label>
+              <Label htmlFor="edit-name">{f.fullName}</Label>
               <Input
                 id="edit-name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(ev) => setFullName(ev.target.value)}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-email">Email</Label>
+              <Label htmlFor="edit-email">{f.email}</Label>
               <Input
                 id="edit-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(ev) => setEmail(ev.target.value)}
                 required
               />
             </div>
             {canChangeTenant && tenants.length > 0 && (
               <div className="space-y-2">
-                <Label htmlFor="edit-tenant">School (tenant)</Label>
+                <Label htmlFor="edit-tenant">{f.schoolTenant}</Label>
                 <select
                   id="edit-tenant"
                   value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
+                  onChange={(ev) => setTenantId(ev.target.value)}
                   required
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -164,38 +175,37 @@ export function EditStudentForm({
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="edit-avatar">Avatar URL (optional)</Label>
+              <Label>{f.avatarUrl}</Label>
+              <AvatarUpload value={avatarUrl} onChange={setAvatarUrl} />
               <Input
                 id="edit-avatar"
                 type="url"
                 value={avatarUrl}
-                onChange={(e) => setAvatarUrl(e.target.value)}
+                onChange={(ev) => setAvatarUrl(ev.target.value)}
                 placeholder="https://..."
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-password">
-                {student.status === "pending"
-                  ? "Sign-in password"
-                  : "New password (optional)"}
+                {student.status === "pending" ? e.signInPassword : f.newPassword}
               </Label>
               <Input
                 id="edit-password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(ev) => setPassword(ev.target.value)}
                 minLength={6}
                 placeholder={
                   student.status === "pending"
-                    ? "Password for first login"
-                    : "Leave blank to keep current"
+                    ? e.passwordFirstLogin
+                    : f.newPasswordHint
                 }
               />
             </div>
 
             <div className="flex flex-wrap gap-3 pt-2">
               <Button type="submit" disabled={pending || deleting}>
-                {pending ? <Loader2 className="animate-spin" /> : "Save changes"}
+                {pending ? <Loader2 className="animate-spin" /> : f.save}
               </Button>
               <Button
                 type="button"
@@ -209,14 +219,12 @@ export function EditStudentForm({
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )}
-                Delete student
+                {f.delete}
               </Button>
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {success && (
-              <p className="text-sm text-primary">Changes saved successfully.</p>
-            )}
+            {success && <p className="text-sm text-primary">{e.saved}</p>}
           </form>
         </CardContent>
       </Card>

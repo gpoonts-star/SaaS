@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getMyTenant, getMyTenantStats } from "@/app/actions/tenants";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 import {
   Card,
   CardContent,
@@ -11,12 +12,16 @@ import { Button } from "@/components/ui/button";
 import { GraduationCap, UserCog, Users, Building2, ArrowRight } from "lucide-react";
 
 export async function TenantAdminView() {
+  const { messages: m } = await getServerLocale();
+  const t = m.tenantAdmin;
+  const misc = m.admin.misc;
+
   const [tenantResult, statsResult] = await Promise.all([
     getMyTenant(),
     getMyTenantStats(),
   ]);
 
-  const schoolName = tenantResult.success ? tenantResult.data.name : "Your school";
+  const schoolName = tenantResult.success ? tenantResult.data.name : t.yourSchool;
   const stats = statsResult.success
     ? statsResult.data
     : { teachers: 0, students: 0, pending_students: 0 };
@@ -26,29 +31,27 @@ export async function TenantAdminView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{schoolName}</h1>
-          <p className="text-muted-foreground">
-            School director dashboard — manage your school, teachers, and students.
-          </p>
+          <p className="text-muted-foreground">{t.subtitle}</p>
         </div>
         <Button variant="outline" className="gap-2" asChild>
           <Link href="/dashboard/school">
             <Building2 className="h-4 w-4" />
-            Edit school info
+            {t.editSchool}
           </Link>
         </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Teachers", value: stats.teachers, icon: UserCog, href: "/dashboard/teachers" },
+          { label: t.teachers, value: stats.teachers, icon: UserCog, href: "/dashboard/teachers" },
           {
-            label: "Active students",
+            label: t.activeStudents,
             value: stats.students,
             icon: GraduationCap,
             href: "/dashboard/students",
           },
           {
-            label: "Awaiting first login",
+            label: t.awaitingLogin,
             value: stats.pending_students,
             icon: Users,
             href: "/dashboard/students",
@@ -65,7 +68,7 @@ export async function TenantAdminView() {
               <p className="text-3xl font-bold">{stat.value}</p>
               <Button variant="link" className="mt-2 h-auto p-0 text-primary" asChild>
                 <Link href={stat.href} className="gap-1">
-                  Manage <ArrowRight className="h-3 w-3" />
+                  {misc.manage} <ArrowRight className="h-3 w-3" />
                 </Link>
               </Button>
             </CardContent>
@@ -76,48 +79,48 @@ export async function TenantAdminView() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Quick actions</CardTitle>
-            <CardDescription>Common tasks for your school</CardDescription>
+            <CardTitle>{t.quickActions}</CardTitle>
+            <CardDescription>{t.quickActionsDesc}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
             <Button variant="outline" className="justify-start" asChild>
-              <Link href="/dashboard/classes">Create or manage classes</Link>
+              <Link href="/dashboard/classes">{t.createManageClasses}</Link>
             </Button>
             <Button variant="outline" className="justify-start" asChild>
-              <Link href="/dashboard/students">Enroll a student</Link>
+              <Link href="/dashboard/students">{t.enrollStudent}</Link>
             </Button>
             <Button variant="outline" className="justify-start" asChild>
-              <Link href="/dashboard/teachers">Add a teacher</Link>
+              <Link href="/dashboard/teachers">{t.addTeacher}</Link>
             </Button>
             <Button variant="outline" className="justify-start" asChild>
-              <Link href="/dashboard/school">Update school details</Link>
+              <Link href="/dashboard/school">{t.updateSchool}</Link>
             </Button>
             <Button variant="outline" className="justify-start" asChild>
-              <Link href="/dashboard/reports">View reports</Link>
+              <Link href="/dashboard/reports">{t.viewReports}</Link>
             </Button>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>School details</CardTitle>
-            <CardDescription>Summary from your tenant record</CardDescription>
+            <CardTitle>{t.schoolDetails}</CardTitle>
+            <CardDescription>{t.schoolDetailsDesc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {tenantResult.success ? (
               <>
                 <div className="flex justify-between gap-4 border-b pb-2">
-                  <span className="text-muted-foreground">Name</span>
+                  <span className="text-muted-foreground">{t.name}</span>
                   <span className="font-medium">{tenantResult.data.name}</span>
                 </div>
                 <div className="flex justify-between gap-4 border-b pb-2">
-                  <span className="text-muted-foreground">Region</span>
+                  <span className="text-muted-foreground">{t.region}</span>
                   <span className="font-medium">
                     {tenantResult.data.region ?? "—"}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">Slug</span>
+                  <span className="text-muted-foreground">{t.slug}</span>
                   <span className="font-mono text-xs">
                     {tenantResult.data.slug ?? "—"}
                   </span>

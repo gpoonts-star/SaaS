@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { activatePendingOnFirstLogin } from "@/app/actions/auth";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
+import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +19,7 @@ import {
 import { Sparkles, Loader2 } from "lucide-react";
 
 export function AuthForm() {
+  const t = usePlatformMessages().auth;
   const supabase = createClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,14 +71,13 @@ export function AuthForm() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        setError("Sign-in succeeded but session was not established. Please try again.");
+        setError(t.sessionError);
         return;
       }
 
-      // Full navigation so middleware + server components receive auth cookies
       window.location.assign("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed.");
+      setError(err instanceof Error ? err.message : t.signInFailed);
     } finally {
       setLoading(false);
     }
@@ -88,21 +90,21 @@ export function AuthForm() {
           <Sparkles className="h-6 w-6" />
         </div>
         <CardTitle className="text-2xl font-bold tracking-tight">
-          Sign in to LearnSphere
+          {t.title}
         </CardTitle>
-        <CardDescription>
-          Student accounts are created by your school. Use the email and password
-          provided by your administrator.
-        </CardDescription>
+        <CardDescription>{t.subtitle}</CardDescription>
+        <div className="flex justify-center pt-1">
+          <LocaleSwitcher />
+        </div>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="login-email">Email</Label>
+            <Label htmlFor="login-email">{t.email}</Label>
             <Input
               id="login-email"
               type="email"
-              placeholder="you@school.edu"
+              placeholder={t.emailPlaceholder}
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
               required
@@ -111,7 +113,7 @@ export function AuthForm() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="login-password">Password</Label>
+            <Label htmlFor="login-password">{t.password}</Label>
             <Input
               id="login-password"
               type="password"
@@ -123,7 +125,7 @@ export function AuthForm() {
             />
           </div>
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? <Loader2 className="animate-spin" /> : "Sign In"}
+            {loading ? <Loader2 className="animate-spin" /> : t.signIn}
           </Button>
         </form>
 
@@ -135,7 +137,7 @@ export function AuthForm() {
       </CardContent>
       <CardFooter className="justify-center border-t pt-4">
         <p className="text-center text-xs text-muted-foreground">
-          Need an account? Ask your school director or teacher to enroll you.
+          {t.needAccount}
         </p>
       </CardFooter>
     </Card>

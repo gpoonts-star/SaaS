@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { StudentListItem } from "@/app/actions/users";
+import { usePlatformMessages } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,19 +24,21 @@ type StudentsSearchDialogProps = {
   students: StudentListItem[];
 };
 
-const SORT_LABELS: Record<SortKey, string> = {
-  "name-asc": "Name (A → Z)",
-  "name-desc": "Name (Z → A)",
-  "email-asc": "Email (A → Z)",
-  "newest": "Newest first",
-  "oldest": "Oldest first",
-};
-
 export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
+  const s = usePlatformMessages().admin.studentSearch;
+  const st = usePlatformMessages().admin.status;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("name-asc");
+
+  const sortLabels: Record<SortKey, string> = {
+    "name-asc": s.sortNameAsc,
+    "name-desc": s.sortNameDesc,
+    "email-asc": s.sortEmailAsc,
+    newest: s.sortNewest,
+    oldest: s.sortOldest,
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -43,9 +46,9 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
 
     if (q) {
       list = list.filter(
-        (s) =>
-          s.full_name.toLowerCase().includes(q) ||
-          (s.email?.toLowerCase().includes(q) ?? false)
+        (student) =>
+          student.full_name.toLowerCase().includes(q) ||
+          (student.email?.toLowerCase().includes(q) ?? false)
       );
     }
 
@@ -83,23 +86,20 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-2">
           <Search className="h-4 w-4" />
-          Search students
+          {s.trigger}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Find a student</DialogTitle>
-          <DialogDescription>
-            Search and sort enrolled students. Select one to view or edit their
-            profile.
-          </DialogDescription>
+          <DialogTitle>{s.findTitle}</DialogTitle>
+          <DialogDescription>{s.findDesc}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by name or email…"
+              placeholder={s.placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-9"
@@ -113,9 +113,9 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
               onChange={(e) => setSort(e.target.value as SortKey)}
               className="flex h-9 w-full min-w-[140px] rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
             >
-              {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+              {(Object.keys(sortLabels) as SortKey[]).map((key) => (
                 <option key={key} value={key}>
-                  {SORT_LABELS[key]}
+                  {sortLabels[key]}
                 </option>
               ))}
             </select>
@@ -123,14 +123,15 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {filtered.length} of {students.length} student
-          {students.length === 1 ? "" : "s"}
+          {s.countOf
+            .replace("{filtered}", String(filtered.length))
+            .replace("{total}", String(students.length))}
         </p>
 
         <div className="max-h-[min(50vh,400px)] overflow-y-auto rounded-lg border">
           {filtered.length === 0 ? (
             <p className="p-8 text-center text-sm text-muted-foreground">
-              No students match your search.
+              {s.noMatch}
             </p>
           ) : (
             <ul className="divide-y">
@@ -152,12 +153,12 @@ export function StudentsSearchDialog({ students }: StudentsSearchDialogProps) {
                         <p className="truncate font-medium">{student.full_name}</p>
                         {student.status === "pending" && (
                           <Badge variant="outline" className="shrink-0 text-[10px]">
-                            Awaiting first login
+                            {st.awaitingLogin}
                           </Badge>
                         )}
                       </div>
                       <p className="truncate text-sm text-muted-foreground">
-                        {student.email ?? "No email"}
+                        {student.email ?? s.noEmail}
                       </p>
                     </div>
                     <div className="hidden shrink-0 text-xs text-muted-foreground sm:block">

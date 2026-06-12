@@ -10,6 +10,7 @@ import {
 import {
   invalidateLiveQuizSession,
   invalidateLiveQuizSessionsForUser,
+  invalidateQuizTopics,
 } from "@/lib/cache/invalidate";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
@@ -34,6 +35,8 @@ export type QuizTopicListItem = {
   category: string;
   questionCount: number;
   questionDurationSec: number;
+  createdBy: string | null;
+  isMine: boolean;
 };
 
 export type LiveQuizSessionListItem = {
@@ -177,6 +180,9 @@ export async function ensureQuizTopicsSeeded(): Promise<
 export async function listQuizTopics(): Promise<
   LiveQuizActionResult<QuizTopicListItem[]>
 > {
+  const actorResult = await getActor();
+  const userId = actorResult.success ? actorResult.profile.id : null;
+
   const seedResult = await ensureQuizTopicsSeeded();
   if (!seedResult.success) {
     return { success: false, error: seedResult.error };
@@ -194,6 +200,8 @@ export async function listQuizTopics(): Promise<
         category: row.category,
         questionCount: row.question_count,
         questionDurationSec: row.question_duration_sec,
+        createdBy: row.created_by ?? null,
+        isMine: userId !== null && row.created_by === userId,
       })),
     };
   }
@@ -202,7 +210,7 @@ export async function listQuizTopics(): Promise<
   const { data, error } = await supabase
     .from("quiz_topics")
     .select(
-      "id, slug, title, description, category, question_count, question_duration_sec"
+      "id, slug, title, description, category, question_count, question_duration_sec, created_by"
     )
     .eq("is_active", true)
     .order("category")
@@ -220,6 +228,8 @@ export async function listQuizTopics(): Promise<
       category: row.category,
       questionCount: row.question_count,
       questionDurationSec: row.question_duration_sec,
+      createdBy: row.created_by ?? null,
+      isMine: userId !== null && row.created_by === userId,
     })),
   };
 }
@@ -351,8 +361,9 @@ export async function createLiveQuizSession(input: {
 
   const { data: topic } = await supabase
     .from("quiz_topics")
-    .select("id")
+    .select("id, created_by")
     .eq("id", input.topicId)
+    .eq("is_active", true)
     .maybeSingle();
 
   if (!topic) {
@@ -360,6 +371,10 @@ export async function createLiveQuizSession(input: {
       success: false,
       error: "Quiz topic not found. Refresh the page to load topics.",
     };
+  }
+
+  if (topic.created_by && topic.created_by !== actor.id) {
+    return { success: false, error: "You can only host quizzes you created." };
   }
   const { data: klass } = await supabase
     .from("classes")
@@ -461,6 +476,41 @@ export async function joinLiveQuizSession(
   revalidatePath(`/dashboard/live-quiz/${sessionId}`);
   invalidateLiveQuizSession(sessionId, [actor.id]);
   return { success: true, data: { participantId: created.id } };
+}
+
+export async function joinLiveQuizByCode(
+  joinCode: string
+): Promise<LiveQuizActionResult<{ sessionId: string; participantId: string }>> {
+  const normalized = joinCode.trim().toUpperCase().replace(/\s/g, "");
+  if (!normalized || normalized.length !== 6) {
+    return { success: false, error: "Enter a valid 6-character room code." };
+  }
+
+  const actorResult = await getActor();
+  if (!actorResult.success) return { success: false, error: actorResult.error };
+  if (actorResult.profile.role !== "student") {
+    return { success: false, error: "Only students can join with an invitation code." };
+  }
+
+  const supabase = await createClient();
+  const { data: session } = await supabase
+    .from("live_quiz_sessions")
+    .select("id")
+    .eq("join_code", normalized)
+    .maybeSingle();
+
+  if (!session) {
+    return { success: false, error: "No quiz found with that code. Check the code and try again." };
+  }
+
+  const join = await joinLiveQuizSession(session.id);
+  if (!join.success) return join;
+
+  revalidatePath("/dashboard/live-quiz");
+  return {
+    success: true,
+    data: { sessionId: session.id, participantId: join.data.participantId },
+  };
 }
 
 function parseQuestions(raw: unknown): QuizQuestion[] {
@@ -869,4 +919,127 @@ export async function submitOfflineQuizAnswer(input: {
   if (error) return { success: false, error: error.message };
   invalidateLiveQuizSession(input.sessionId);
   return { success: true, data: { correct, score: newScore } };
+}
+
+function slugifyTitle(title: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+  return base || "quiz";
+}
+
+function validateQuizQuestions(questions: QuizQuestion[]): string | null {
+  if (questions.length < 1) return "Add at least one question.";
+  if (questions.length > 50) return "Maximum 50 questions per quiz.";
+
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    if (!q.text?.trim()) return `Question ${i + 1} needs prompt text.`;
+    if (!q.options || q.options.length !== 4) {
+      return `Question ${i + 1} must have exactly 4 options.`;
+    }
+    for (let j = 0; j < 4; j++) {
+      if (!q.options[j]?.trim()) {
+        return `Question ${i + 1}, option ${j + 1} cannot be empty.`;
+      }
+    }
+    if (q.correctIndex < 0 || q.correctIndex > 3) {
+      return `Question ${i + 1} needs a valid correct answer.`;
+    }
+  }
+  return null;
+}
+
+export type CreateTeacherQuizInput = {
+  title: string;
+  description?: string;
+  questionDurationSec: number;
+  questions: QuizQuestion[];
+};
+
+export async function createTeacherQuizTopic(
+  input: CreateTeacherQuizInput
+): Promise<LiveQuizActionResult<{ topicId: string }>> {
+  const actorResult = await getActor();
+  if (!actorResult.success) return { success: false, error: actorResult.error };
+  const actor = actorResult.profile;
+  if (actor.role !== "teacher") {
+    return { success: false, error: "Only teachers can create custom quizzes." };
+  }
+
+  const title = input.title?.trim();
+  if (!title) return { success: false, error: "Quiz title is required." };
+
+  const duration = input.questionDurationSec;
+  if (!Number.isFinite(duration) || duration < 5 || duration > 300) {
+    return { success: false, error: "Question timer must be between 5 and 300 seconds." };
+  }
+
+  const validationError = validateQuizQuestions(input.questions);
+  if (validationError) return { success: false, error: validationError };
+
+  const questions = input.questions.map((q, i) => ({
+    id: q.id?.trim() || `q-${i + 1}`,
+    text: q.text.trim(),
+    options: q.options.map((o) => o.trim()) as QuizQuestion["options"],
+    correctIndex: q.correctIndex,
+    ...(q.explanation?.trim() ? { explanation: q.explanation.trim() } : {}),
+  }));
+
+  const slug = `custom-${actor.id.slice(0, 8)}-${slugifyTitle(title)}-${Date.now()}`;
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("quiz_topics")
+    .insert({
+      slug,
+      title,
+      description: input.description?.trim() || null,
+      category: "custom",
+      questions,
+      question_count: questions.length,
+      question_duration_sec: Math.round(duration),
+      created_by: actor.id,
+      sort_order: 999,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Could not save quiz." };
+  }
+
+  invalidateQuizTopics();
+  revalidatePath("/dashboard/live-quiz");
+  return { success: true, data: { topicId: data.id } };
+}
+
+export async function deleteTeacherQuizTopic(
+  topicId: string
+): Promise<LiveQuizActionResult> {
+  const actorResult = await getActor();
+  if (!actorResult.success) return { success: false, error: actorResult.error };
+  if (actorResult.profile.role !== "teacher") {
+    return { success: false, error: "Only teachers can delete their quizzes." };
+  }
+
+  const supabase = await createClient();
+  const { data: topic } = await supabase
+    .from("quiz_topics")
+    .select("id, created_by")
+    .eq("id", topicId)
+    .maybeSingle();
+
+  if (!topic || topic.created_by !== actorResult.profile.id) {
+    return { success: false, error: "Quiz not found or not yours." };
+  }
+
+  const { error } = await supabase.from("quiz_topics").delete().eq("id", topicId);
+  if (error) return { success: false, error: error.message };
+
+  invalidateQuizTopics();
+  revalidatePath("/dashboard/live-quiz");
+  return { success: true, data: undefined };
 }

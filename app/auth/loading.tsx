@@ -1,5 +1,5 @@
-import { PageLoading } from "@/components/ui/page-loading";
+import { LocalizedPageLoading } from "@/components/i18n/localized-page-loading";
 
 export default function AuthLoading() {
-  return <PageLoading label="Loading sign in…" compact />;
+  return <LocalizedPageLoading kind="auth" compact />;
 }

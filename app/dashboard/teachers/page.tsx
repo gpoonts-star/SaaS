@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/get-profile";
 import { listTenantTeachers } from "@/app/actions/users";
 import { CreateAccountForm } from "@/components/dashboard/create-account-form";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 import {
   Card,
   CardContent,
@@ -33,17 +34,20 @@ export default async function TeachersPage() {
     redirect("/dashboard");
   }
 
+  const { messages: m } = await getServerLocale();
+  const t = m.admin.teachers;
+  const tbl = m.admin.table;
+  const st = m.admin.status;
+
   const teachersResult = await listTenantTeachers();
   const teachers = teachersResult.success ? teachersResult.data : [];
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Teachers</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
         <p className="text-muted-foreground">
-          {actor.role === "super_admin"
-            ? "All teachers across partner schools."
-            : "Teachers at your school only. Assign them to classes after they sign in."}
+          {actor.role === "super_admin" ? t.descSuper : t.descTenant}
         </p>
       </div>
 
@@ -51,15 +55,13 @@ export default async function TeachersPage() {
         actor={actor}
         defaultRole="teacher"
         lockRole
-        title="Add teacher"
-        description="Create a teacher account. They sign in with the email and password you set."
       />
 
       <Card>
         <CardHeader>
-          <CardTitle>Teaching staff</CardTitle>
+          <CardTitle>{t.staffTitle}</CardTitle>
           <CardDescription>
-            {teachers.length} teacher{teachers.length === 1 ? "" : "s"}
+            {t.staffDesc.replace("{count}", String(teachers.length))}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -67,33 +69,33 @@ export default async function TeachersPage() {
             <p className="text-sm text-destructive">{teachersResult.error}</p>
           )}
           {teachers.length === 0 && teachersResult.success ? (
-            <p className="text-sm text-muted-foreground">
-              No teachers yet. Create an account above.
-            </p>
+            <p className="text-sm text-muted-foreground">{t.noTeachers}</p>
           ) : (
             <div className="overflow-hidden rounded-lg border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Email</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">{tbl.name}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.email}</th>
+                    <th className="px-4 py-3 font-medium">{tbl.status}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {teachers.map((t) => (
-                    <tr key={t.id} className="border-b last:border-0">
-                      <td className="px-4 py-3 font-medium">{t.full_name}</td>
+                  {teachers.map((teacher) => (
+                    <tr key={teacher.id} className="border-b last:border-0">
+                      <td className="px-4 py-3 font-medium">{teacher.full_name}</td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {t.email ?? "—"}
+                        {teacher.email ?? "—"}
                       </td>
                       <td className="px-4 py-3">
                         <Badge
                           variant={
-                            t.status === "pending" ? "outline" : "secondary"
+                            teacher.status === "pending" ? "outline" : "secondary"
                           }
                         >
-                          {t.status === "pending" ? "Awaiting login" : "Active"}
+                          {teacher.status === "pending"
+                            ? st.awaitingLogin
+                            : st.active}
                         </Badge>
                       </td>
                     </tr>
@@ -103,7 +105,7 @@ export default async function TeachersPage() {
             </div>
           )}
           <Button variant="outline" className="mt-4" asChild>
-            <Link href="/dashboard/students">Manage students</Link>
+            <Link href="/dashboard/students">{t.manageStudents}</Link>
           </Button>
         </CardContent>
       </Card>
